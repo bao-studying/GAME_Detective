@@ -1,0 +1,13 @@
+# Godot 4+
+.godot/
+/android/
+
+# Kết quả build (do GitHub Actions tạo, đẩy lên nhánh web-build)
+build/
+
+# Không đưa khoá ký ứng dụng / thông tin xuất bản vào git
+export_credentials.cfg
+*.keystore
+*.jks
+
+.DS_Store

@@ -1,1 +1,49 @@
+# Thám vụ tử án
 
+Game thám tử 3D indie, làm bằng **Godot 4.7.1** (GDScript, renderer Compatibility).
+Cốt truyện noir u tối, nét vẽ hoạt hoạ nhẹ nhàng. Mục tiêu: PC Windows, Android và bản web demo (itch.io).
+
+> Trạng thái hiện tại: **khung dự án + màn thử nghiệm** (nhân vật đi lại, bấm vào một vật để khám xét, lưu/tải).
+> Màn thử nghiệm chỉ để kiểm tra đường ống build/deploy, sẽ được thay bằng game thật.
+
+## Chạy thử trên máy
+
+1. Cài [Godot 4.7.1](https://godotengine.org/download) (bản thường, không cần .NET).
+2. Mở `project.godot`, nhấn **F5**.
+3. Điều khiển: `WASD` hoặc mũi tên để di chuyển; click vào vật (khi đứng đủ gần) để khám xét.
+   Trên điện thoại: joystick ảo ở góc trái dưới, chạm vào vật để khám xét.
+
+## Cấu trúc thư mục
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `scenes/` | Scene: `characters/`, `locations/`, `ui/`, và `main.tscn` |
+| `scripts/` | Mã GDScript (`snake_case`) |
+| `data/` | Dữ liệu manh mối, nghi phạm (JSON) |
+| `dialogue/` | Hội thoại |
+| `art/`, `audio/` | Hình ảnh, font, âm thanh (chỉ dùng asset miễn phí, ghi rõ giấy phép) |
+| `addons/` | Add-on của Godot |
+
+## Build và triển khai
+
+Mỗi lần push lên `main`, GitHub Actions (`.github/workflows/export-web.yml`) sẽ:
+
+1. Cài Godot 4.7.1 và export template web (bản không dùng thread, nên không cần header đặc biệt).
+2. Xuất bản web vào `build/web`.
+3. Lưu thành artifact `web-build` và đẩy lên nhánh **`web-build`**.
+
+### Đưa lên Render (Static Site)
+
+1. Render → **New** → **Static Site** → chọn repo này.
+2. **Branch**: `web-build`. **Publish Directory**: `.`
+3. **Build Command**: để trống (nếu Render yêu cầu, nhập `echo skip`).
+
+Render sẽ tự deploy lại mỗi khi nhánh `web-build` có bản build mới.
+
+### Đưa lên itch.io
+
+Vào tab **Actions** → chọn lần chạy mới nhất → tải artifact `web-build` → nén nội dung thành `.zip` (file `index.html` ở gốc) → tải lên itch.io, chọn "This file will be played in the browser".
+
+## Giấy phép asset
+
+- Font **Black Ops One** (James Grieshaber, Eben Sorkin), giấy phép SIL OFL 1.1: xem `art/fonts/OFL-BlackOpsOne.txt`.

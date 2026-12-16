@@ -1,0 +1,82 @@
+name: Export web
+
+# Mỗi lần push lên main: xuất bản web của Godot, rồi đẩy kết quả lên nhánh `web-build`.
+# Render (Static Site) chỉ cần trỏ vào nhánh `web-build`, thư mục xuất bản là `.`.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: export-web
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.1"
+
+jobs:
+  export-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Cache Godot và export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web-nothreads
+
+      - name: Cài Godot và export templates cho web
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p "$HOME/godot-bin" "$RUNNER_TEMP/godot-dl"
+          curl -fsSL -o "$RUNNER_TEMP/godot-dl/godot.zip" "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot-dl/godot.zip" -d "$HOME/godot-bin"
+          curl -fsSL -o "$RUNNER_TEMP/godot-dl/templates.tpz" "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TEMPLATES_DIR"
+          unzip -q -j "$RUNNER_TEMP/godot-dl/templates.tpz" 'templates/web_nothreads_*' 'templates/version.txt' -d "$TEMPLATES_DIR"
+          ls -la "$TEMPLATES_DIR"
+
+      - name: Import tài nguyên và xuất web
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          chmod +x "$GODOT"
+          "$GODOT" --version
+          "$GODOT" --headless --path . --import
+          mkdir -p build/web
+          "$GODOT" --headless --path . --export-release "Web" build/web/index.html
+          test -f build/web/index.html
+          ls -la build/web
+
+      - name: Lưu bản build làm artifact (dùng để đưa lên itch.io)
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+          retention-days: 14
+
+      - name: Đẩy bản build lên nhánh web-build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd build/web
+          git init -q -b web-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "build: web export từ ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" web-build
