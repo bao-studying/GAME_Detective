@@ -11,7 +11,8 @@ Cốt truyện noir u tối, nét vẽ hoạt hoạ nhẹ nhàng. Mục tiêu: P
 1. Cài [Godot 4.7.1](https://godotengine.org/download) (bản thường, không cần .NET).
 2. Mở `project.godot`, nhấn **F5**.
 3. Điều khiển: `WASD` hoặc mũi tên để di chuyển; click vào vật (khi đứng đủ gần) để khám xét.
-   Trên điện thoại: joystick ảo ở góc trái dưới, chạm vào vật để khám xét.
+   Trên điện thoại (màn hình nằm ngang): đặt ngón tay vào nửa trái màn hình, joystick ảo xuất hiện đúng chỗ chạm
+   và nhích theo ngón tay; chạm vào vật để khám xét.
 
 ## Cấu trúc thư mục
 
