@@ -1,0 +1,13 @@
+{
+  "name": "van-phong-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Văn phòng điều hành dự án: người dùng giao việc cho Claude, thực tập sinh AI chạy việc vặt",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "setup-notion": "node scripts/setup-notion.js"
+  },
+  "engines": { "node": ">=20" }
+}

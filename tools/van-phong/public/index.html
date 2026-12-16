@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Văn phòng agent</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <form id="login" hidden>
+    <h1>Văn phòng agent</h1>
+    <label>Mật khẩu <input type="password" id="password" autocomplete="current-password" required></label>
+    <button>Vào</button>
+    <p id="login-error" class="error"></p>
+  </form>
+
+  <main id="app" hidden>
+    <header>
+      <h1>Văn phòng agent</h1>
+      <span id="banner"></span>
+    </header>
+    <p id="error" class="error" role="alert"></p>
+
+    <canvas id="office" width="960" height="450" aria-label="Văn phòng pixel"></canvas>
+
+    <section id="roles" class="grid" aria-label="Claude (bạn chạy tay)"></section>
+
+    <section>
+      <h2>Thực tập sinh</h2>
+      <div class="row">
+        <button data-job="tom-tat">Tóm tắt tiến độ</button>
+        <button data-job="doc-loi">Đọc log lỗi</button>
+        <button data-job="soan-task">Soạn task nháp</button>
+      </div>
+      <textarea id="intern-input" rows="3" placeholder="Dán log lỗi, hoặc mô tả việc cần chia task"></textarea>
+    </section>
+
+    <section>
+      <h2>Tiến độ</h2>
+      <div id="progress"></div>
+      <p id="github"></p>
+    </section>
+
+    <section>
+      <h2>Bảng task</h2>
+      <div id="board" class="board"></div>
+    </section>
+  </main>
+
+  <dialog id="dialog">
+    <h2 id="dialog-title"></h2>
+    <div id="dialog-body"></div>
+    <form method="dialog"><button>Đóng</button></form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
