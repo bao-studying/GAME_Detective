@@ -1,10 +1,11 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 [ext_resource type="PackedScene" path="res://scenes/locations/clue_prop.tscn" id="4_clue"]
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="5_rig"]
+[ext_resource type="PackedScene" path="res://scenes/dev/dialogue_test_npc.tscn" id="6_npc"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -47,6 +48,9 @@ position = Vector3(0, 0.05, 0)
 
 [node name="CluePropTest" parent="." instance=ExtResource("4_clue")]
 position = Vector3(4, 0, -3)
+
+[node name="DialogueTestNpc" parent="." instance=ExtResource("6_npc")]
+position = Vector3(-3, 0, -2)
 
 [node name="CameraRig" type="Node3D" parent="."]
 rotation_degrees = Vector3(0, 45, 0)
