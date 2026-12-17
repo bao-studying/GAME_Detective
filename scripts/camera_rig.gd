@@ -10,4 +10,5 @@ func _process(delta: float) -> void:
 	if target == null:
 		return
 	var weight := 1.0 - exp(-follow_speed * delta)
-	global_position = global_position.lerp(target.global_position, weight)
+	# Bám theo vị trí đã nội suy để hình không giật khi màn hình nhanh hơn tick vật lý.
+	global_position = global_position.lerp(target.get_global_transform_interpolated().origin, weight)

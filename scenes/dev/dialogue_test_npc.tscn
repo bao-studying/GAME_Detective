@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/dialogue_trigger.gd" id="1_talk"]
 
@@ -11,6 +11,9 @@ albedo_color = Color(0.45, 0.72, 0.68, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_pick"]
 size = Vector3(1.4, 2, 1.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_solid"]
+size = Vector3(0.8, 1.6, 0.8)
 
 [node name="DialogueTestNpc" type="Area3D" groups=["talkable"]]
 script = ExtResource("1_talk")
@@ -25,3 +28,10 @@ surface_material_override/0 = SubResource("StandardMaterial3D_body")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 1, 0)
 shape = SubResource("BoxShape3D_pick")
+
+[node name="Solid" type="StaticBody3D" parent="."]
+input_ray_pickable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Solid"]
+position = Vector3(0, 0.8, 0)
+shape = SubResource("BoxShape3D_solid")
