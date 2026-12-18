@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"clues": [
+		{
+			"id": "clue_cigar_butt",
+			"name": "Tàn thuốc lá",
+			"description": "Đầu lọc còn ẩm, vứt vội gần lối ra sân sau. Hãng thuốc đắt tiền, không phải loại gia chủ hay hút.",
+			"area": "Sân sau"
+		},
+		{
+			"id": "clue_torn_cloth",
+			"name": "Mảnh vải rách",
+			"description": "Mảnh vải len xám mắc vào cạnh tủ bếp, còn vương mùi nước hoa nam.",
+			"area": "Nhà bếp"
+		}
+	]
+}
