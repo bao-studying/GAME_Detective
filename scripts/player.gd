@@ -19,7 +19,15 @@ signal flashlight_toggled(on: bool)
 var has_flashlight: bool = false
 var flashlight_on: bool = false
 
+## Đang làm hành động (cúi nhặt, khám xét): đứng yên tới khi xong.
+var _acting: bool = false
+
 @onready var _flashlight: SpotLight3D = $Flashlight
+@onready var _model: DetectiveModel = $Model
+
+
+func _ready() -> void:
+	_model.action_finished.connect(_on_action_finished)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -45,8 +53,39 @@ func facing() -> Vector3:
 	return f.normalized()
 
 
+## Quay mặt về `target_pos` (trên mặt phẳng ngang), cúi xuống nhặt đồ.
+func play_pick_up(target_pos: Vector3) -> void:
+	if _acting:
+		return
+	_acting = true
+	_face_point(target_pos)
+	_model.play_pick_up()
+
+
+## Quay mặt về `target_pos`, giơ kính lúp khám xét.
+func play_inspect(target_pos: Vector3) -> void:
+	if _acting:
+		return
+	_acting = true
+	_face_point(target_pos)
+	_model.play_inspect()
+
+
+func _face_point(point: Vector3) -> void:
+	var d := point - global_position
+	d.y = 0.0
+	if d.length() > 0.05:
+		rotation.y = atan2(d.x, d.z)
+
+
+func _on_action_finished(_action: StringName) -> void:
+	_acting = false
+
+
 func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if _acting:
+		input_dir = Vector2.ZERO
 
 	var move_dir := Vector3(input_dir.x, 0.0, input_dir.y)
 	if camera_rig != null:

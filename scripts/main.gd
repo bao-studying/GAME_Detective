@@ -96,6 +96,7 @@ func _on_interacted(item: Interactable) -> void:
 
 
 func _examine(item: Interactable) -> void:
+	player.play_inspect(item.global_position)
 	var id := String(item.clue_id)
 	var clue := ClueDatabase.get_clue(id)
 	if clue.is_empty():
@@ -118,6 +119,7 @@ func _talk(npc: DialogueTrigger) -> void:
 
 
 func _pick_up(tool: ToolPickup) -> void:
+	player.play_pick_up(tool.global_position)
 	var id := String(tool.tool_id)
 	if id not in tools:
 		tools.append(id)
