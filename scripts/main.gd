@@ -11,6 +11,10 @@ const DIALOGUE_REOPEN_DELAY_MS := 300
 var found_clues: Array[String] = []
 ## Công cụ đã nhặt (chưa lưu vào file save; định dạng save sẽ chốt ở task 09).
 var tools: Array[String] = []
+## Tên khu vực nhân vật đang đứng (rỗng khi chưa xác định).
+var current_area: String = ""
+
+var _zones: Array[AreaZone] = []
 var _dialogue_ended_at: int = -DIALOGUE_REOPEN_DELAY_MS
 
 
@@ -26,11 +30,26 @@ func _ready() -> void:
 		item.too_far.connect(_on_too_far)
 	Dialogic.timeline_ended.connect(_on_dialogue_ended)
 
+	for node in get_tree().get_nodes_in_group("area_zones"):
+		_zones.append(node as AreaZone)
+
 	var saved := SaveManager.load_game()
 	for clue_id in saved.get("found_clues", []):
 		found_clues.append(str(clue_id))
 	if not found_clues.is_empty():
 		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % found_clues.size())
+
+
+func _process(_delta: float) -> void:
+	for zone in _zones:
+		if zone.contains(player.global_position):
+			if zone.display_name != current_area:
+				# Lần đầu (vừa vào game) chỉ ghi nhận, không báo.
+				var first := current_area.is_empty()
+				current_area = zone.display_name
+				if not first:
+					hud.show_message("Khu vực: %s" % current_area)
+			break
 
 
 ## Một điểm vào chung cho mọi tương tác; chia việc theo loại.

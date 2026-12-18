@@ -1,0 +1,289 @@
+[gd_scene load_steps=33 format=3]
+
+[ext_resource type="Script" path="res://scripts/area_zone.gd" id="1_zone"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_color = Color(0.165, 0.227, 0.306, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_furn"]
+albedo_color = Color(0.3, 0.36, 0.46, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor0"]
+albedo_color = Color(0.2, 0.26, 0.34, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor1"]
+albedo_color = Color(0.24, 0.27, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor2"]
+albedo_color = Color(0.18, 0.29, 0.3, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_floor"]
+size = Vector3(36, 1, 18)
+
+[sub_resource type="PlaneMesh" id="Plane_0"]
+size = Vector2(12, 18)
+
+[sub_resource type="PlaneMesh" id="Plane_1"]
+size = Vector2(12, 18)
+
+[sub_resource type="PlaneMesh" id="Plane_2"]
+size = Vector2(12, 18)
+
+[sub_resource type="BoxMesh" id="Mesh_OuterNorth"]
+size = Vector3(37.0, 1.0, 0.5)
+
+[sub_resource type="BoxShape3D" id="Shape_OuterNorth"]
+size = Vector3(37.0, 2, 0.5)
+
+[sub_resource type="BoxMesh" id="Mesh_OuterSouth"]
+size = Vector3(37.0, 1.0, 0.5)
+
+[sub_resource type="BoxShape3D" id="Shape_OuterSouth"]
+size = Vector3(37.0, 2, 0.5)
+
+[sub_resource type="BoxMesh" id="Mesh_OuterWest"]
+size = Vector3(0.5, 1.0, 18)
+
+[sub_resource type="BoxShape3D" id="Shape_OuterWest"]
+size = Vector3(0.5, 2, 18)
+
+[sub_resource type="BoxMesh" id="Mesh_OuterEast"]
+size = Vector3(0.5, 1.0, 18)
+
+[sub_resource type="BoxShape3D" id="Shape_OuterEast"]
+size = Vector3(0.5, 2, 18)
+
+[sub_resource type="BoxMesh" id="Mesh_DividerANorth"]
+size = Vector3(0.5, 1.0, 7.5)
+
+[sub_resource type="BoxShape3D" id="Shape_DividerANorth"]
+size = Vector3(0.5, 2, 7.5)
+
+[sub_resource type="BoxMesh" id="Mesh_DividerASouth"]
+size = Vector3(0.5, 1.0, 7.5)
+
+[sub_resource type="BoxShape3D" id="Shape_DividerASouth"]
+size = Vector3(0.5, 2, 7.5)
+
+[sub_resource type="BoxMesh" id="Mesh_DividerBNorth"]
+size = Vector3(0.5, 1.0, 7.5)
+
+[sub_resource type="BoxShape3D" id="Shape_DividerBNorth"]
+size = Vector3(0.5, 2, 7.5)
+
+[sub_resource type="BoxMesh" id="Mesh_DividerBSouth"]
+size = Vector3(0.5, 1.0, 7.5)
+
+[sub_resource type="BoxShape3D" id="Shape_DividerBSouth"]
+size = Vector3(0.5, 2, 7.5)
+
+[sub_resource type="BoxMesh" id="Mesh_Table"]
+size = Vector3(3.0, 0.8, 1.5)
+
+[sub_resource type="BoxShape3D" id="Shape_Table"]
+size = Vector3(3.0, 2, 1.5)
+
+[sub_resource type="BoxMesh" id="Mesh_Counter"]
+size = Vector3(5.0, 0.9, 1.2)
+
+[sub_resource type="BoxShape3D" id="Shape_Counter"]
+size = Vector3(5.0, 2, 1.2)
+
+[sub_resource type="BoxMesh" id="Mesh_Fence"]
+size = Vector3(1.0, 0.8, 4.0)
+
+[sub_resource type="BoxShape3D" id="Shape_Fence"]
+size = Vector3(1.0, 2, 4.0)
+
+[node name="CrimeArea" type="Node3D"]
+
+[node name="Floors" type="Node3D" parent="."]
+
+[node name="FloorBody" type="StaticBody3D" parent="Floors"]
+input_ray_pickable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floors/FloorBody"]
+position = Vector3(0, -0.5, 0)
+shape = SubResource("Shape_floor")
+
+[node name="Floor1" type="MeshInstance3D" parent="Floors"]
+position = Vector3(-12.0, 0, 0)
+mesh = SubResource("Plane_0")
+surface_material_override/0 = SubResource("Mat_floor0")
+
+[node name="Floor2" type="MeshInstance3D" parent="Floors"]
+position = Vector3(0.0, 0, 0)
+mesh = SubResource("Plane_1")
+surface_material_override/0 = SubResource("Mat_floor1")
+
+[node name="Floor3" type="MeshInstance3D" parent="Floors"]
+position = Vector3(12.0, 0, 0)
+mesh = SubResource("Plane_2")
+surface_material_override/0 = SubResource("Mat_floor2")
+
+[node name="Walls" type="Node3D" parent="."]
+
+[node name="OuterNorth" type="StaticBody3D" parent="Walls"]
+position = Vector3(0, 0, -9.25)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Walls/OuterNorth"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("Mesh_OuterNorth")
+surface_material_override/0 = SubResource("Mat_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/OuterNorth"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_OuterNorth")
+
+[node name="OuterSouth" type="StaticBody3D" parent="Walls"]
+position = Vector3(0, 0, 9.25)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Walls/OuterSouth"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("Mesh_OuterSouth")
+surface_material_override/0 = SubResource("Mat_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/OuterSouth"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_OuterSouth")
+
+[node name="OuterWest" type="StaticBody3D" parent="Walls"]
+position = Vector3(-18.25, 0, 0)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Walls/OuterWest"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("Mesh_OuterWest")
+surface_material_override/0 = SubResource("Mat_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/OuterWest"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_OuterWest")
+
+[node name="OuterEast" type="StaticBody3D" parent="Walls"]
+position = Vector3(18.25, 0, 0)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Walls/OuterEast"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("Mesh_OuterEast")
+surface_material_override/0 = SubResource("Mat_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/OuterEast"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_OuterEast")
+
+[node name="DividerANorth" type="StaticBody3D" parent="Walls"]
+position = Vector3(-6, 0, -5.25)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Walls/DividerANorth"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("Mesh_DividerANorth")
+surface_material_override/0 = SubResource("Mat_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/DividerANorth"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_DividerANorth")
+
+[node name="DividerASouth" type="StaticBody3D" parent="Walls"]
+position = Vector3(-6, 0, 5.25)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Walls/DividerASouth"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("Mesh_DividerASouth")
+surface_material_override/0 = SubResource("Mat_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/DividerASouth"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_DividerASouth")
+
+[node name="DividerBNorth" type="StaticBody3D" parent="Walls"]
+position = Vector3(6, 0, -5.25)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Walls/DividerBNorth"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("Mesh_DividerBNorth")
+surface_material_override/0 = SubResource("Mat_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/DividerBNorth"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_DividerBNorth")
+
+[node name="DividerBSouth" type="StaticBody3D" parent="Walls"]
+position = Vector3(6, 0, 5.25)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Walls/DividerBSouth"]
+position = Vector3(0, 0.5, 0)
+mesh = SubResource("Mesh_DividerBSouth")
+surface_material_override/0 = SubResource("Mat_wall")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/DividerBSouth"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_DividerBSouth")
+
+[node name="Furniture" type="Node3D" parent="."]
+
+[node name="Table" type="StaticBody3D" parent="Furniture"]
+position = Vector3(-12, 0, -5.5)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Furniture/Table"]
+position = Vector3(0, 0.4, 0)
+mesh = SubResource("Mesh_Table")
+surface_material_override/0 = SubResource("Mat_furn")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Furniture/Table"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_Table")
+
+[node name="Counter" type="StaticBody3D" parent="Furniture"]
+position = Vector3(1, 0, 6.5)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Furniture/Counter"]
+position = Vector3(0, 0.45, 0)
+mesh = SubResource("Mesh_Counter")
+surface_material_override/0 = SubResource("Mat_furn")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Furniture/Counter"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_Counter")
+
+[node name="Fence" type="StaticBody3D" parent="Furniture"]
+position = Vector3(12, 0, 5)
+input_ray_pickable = false
+
+[node name="Mesh" type="MeshInstance3D" parent="Furniture/Fence"]
+position = Vector3(0, 0.4, 0)
+mesh = SubResource("Mesh_Fence")
+surface_material_override/0 = SubResource("Mat_furn")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Furniture/Fence"]
+position = Vector3(0, 1, 0)
+shape = SubResource("Shape_Fence")
+
+[node name="Zones" type="Node3D" parent="."]
+
+[node name="Zone1" type="Node3D" parent="Zones" groups=["area_zones"]]
+position = Vector3(-12.0, 0, 0)
+script = ExtResource("1_zone")
+display_name = "Phòng khách"
+size = Vector2(12, 18)
+
+[node name="Zone2" type="Node3D" parent="Zones" groups=["area_zones"]]
+position = Vector3(0.0, 0, 0)
+script = ExtResource("1_zone")
+display_name = "Nhà bếp"
+size = Vector2(12, 18)
+
+[node name="Zone3" type="Node3D" parent="Zones" groups=["area_zones"]]
+position = Vector3(12.0, 0, 0)
+script = ExtResource("1_zone")
+display_name = "Sân sau"
+size = Vector2(12, 18)

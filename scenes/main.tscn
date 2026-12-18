@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="2_player"]
@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/locations/clue_prop.tscn" id="4_clue"]
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="5_rig"]
 [ext_resource type="PackedScene" path="res://scenes/dev/dialogue_test_npc.tscn" id="6_npc"]
-[ext_resource type="PackedScene" path="res://scenes/dev/test_bounds.tscn" id="7_bounds"]
+[ext_resource type="PackedScene" path="res://scenes/locations/crime_area.tscn" id="7_area"]
 [ext_resource type="PackedScene" path="res://scenes/dev/tool_flashlight.tscn" id="8_tool"]
 
 [sub_resource type="Environment" id="Environment_main"]
@@ -15,15 +15,6 @@ background_color = Color(0.11, 0.153, 0.2, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.75, 0.78, 0.9, 1)
 ambient_light_energy = 0.7
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
-size = Vector2(24, 24)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
-albedo_color = Color(0.2, 0.26, 0.34, 1)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
-size = Vector3(24, 1, 24)
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -34,30 +25,19 @@ environment = SubResource("Environment_main")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-55, 30, 0)
 
-[node name="Floor" type="StaticBody3D" parent="."]
-input_ray_pickable = false
-
-[node name="Mesh" type="MeshInstance3D" parent="Floor"]
-mesh = SubResource("PlaneMesh_floor")
-surface_material_override/0 = SubResource("StandardMaterial3D_floor")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
-position = Vector3(0, -0.5, 0)
-shape = SubResource("BoxShape3D_floor")
+[node name="CrimeArea" parent="." instance=ExtResource("7_area")]
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
-position = Vector3(0, 0.05, 0)
+position = Vector3(-12, 0.05, 0)
 
 [node name="CluePropTest" parent="." instance=ExtResource("4_clue")]
-position = Vector3(4, 0, -3)
+position = Vector3(11, 0, -4)
 
 [node name="DialogueTestNpc" parent="." instance=ExtResource("6_npc")]
-position = Vector3(-3, 0, -2)
+position = Vector3(-9, 0, -3)
 
 [node name="ToolFlashlight" parent="." instance=ExtResource("8_tool")]
-position = Vector3(2.5, 0, 1)
-
-[node name="TestBounds" parent="." instance=ExtResource("7_bounds")]
+position = Vector3(-9.5, 0, 2.5)
 
 [node name="CameraRig" type="Node3D" parent="."]
 physics_interpolation_mode = 2
