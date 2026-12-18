@@ -1,0 +1,86 @@
+name: Cập nhật task
+
+# Mỗi lần một vai đẩy code lên nhánh hm/*: kiểm tra dự án bằng Godot, rồi cập nhật task tương ứng trong Notion.
+# Cần cấu hình một lần (Settings > Secrets and variables > Actions):
+#   Secret   NOTION_TOKEN            token của Notion integration (đã nối vào trang dự án)
+#   Variable NOTION_DATA_SOURCE_ID   ID data source của bảng Tasks
+# Thiếu cấu hình thì chỉ kiểm tra Godot, không cập nhật Notion.
+
+on:
+  push:
+    branches: ['hm/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cap-nhat-task-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.1"
+
+jobs:
+  kiem-tra-va-cap-nhat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-editor-${{ env.GODOT_VERSION }}
+
+      - name: Cài Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/godot-bin" "$RUNNER_TEMP/godot-dl"
+          curl -fsSL -o "$RUNNER_TEMP/godot-dl/godot.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot-dl/godot.zip" -d "$HOME/godot-bin"
+
+      - name: Kiểm tra dự án bằng Godot
+        id: godot
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          GODOT="$HOME/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          chmod +x "$GODOT"
+          "$GODOT" --headless --path . --import
+          "$GODOT" --headless --path . --script .github/ci/check_project.gd
+
+      - name: Lấy tin nhắn commit mới của lần push
+        env:
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            RANGE="origin/main..$SHA"
+          else
+            RANGE="$BEFORE..$SHA"
+          fi
+          git log --format='%B%x1e' "$RANGE" > "$RUNNER_TEMP/commits.txt" || : > "$RUNNER_TEMP/commits.txt"
+
+      - name: Cập nhật task trong Notion
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          CI_OK: ${{ steps.godot.outcome == 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node .github/ci/update_notion.mjs "$RUNNER_TEMP/commits.txt"
+
+      - name: Báo lỗi nếu kiểm tra Godot không đạt
+        if: steps.godot.outcome != 'success'
+        run: |
+          echo "Kiểm tra Godot không đạt, xem bước 'Kiểm tra dự án bằng Godot'."
+          exit 1
