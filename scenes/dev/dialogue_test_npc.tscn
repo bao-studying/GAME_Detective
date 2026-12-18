@@ -15,7 +15,7 @@ size = Vector3(1.4, 2, 1.4)
 [sub_resource type="BoxShape3D" id="BoxShape3D_solid"]
 size = Vector3(0.8, 1.6, 0.8)
 
-[node name="DialogueTestNpc" type="Area3D" groups=["talkable"]]
+[node name="DialogueTestNpc" type="Area3D" groups=["interactable"]]
 script = ExtResource("1_talk")
 display_name = "Nhân chứng thử nghiệm"
 timeline_path = "res://scenes/dev/dialogic_test.dtl"
