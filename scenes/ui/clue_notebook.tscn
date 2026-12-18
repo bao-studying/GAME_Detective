@@ -1,0 +1,135 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/clue_notebook.gd" id="1_nb"]
+[ext_resource type="Theme" path="res://art/ui/theme.tres" id="2_theme"]
+
+[sub_resource type="StyleBoxFlat" id="Paper"]
+bg_color = Color(0.914, 0.863, 0.71, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(0.541, 0.42, 0.227, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[sub_resource type="StyleBoxFlat" id="Rule"]
+bg_color = Color(0.541, 0.42, 0.227, 1)
+content_margin_top = 2.0
+content_margin_bottom = 2.0
+
+[node name="ClueNotebook" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_nb")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.11, 0.153, 0.2, 0.78)
+
+[node name="Paper" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -440.0
+offset_top = -310.0
+offset_right = 440.0
+offset_bottom = 310.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("Paper")
+
+[node name="Margin" type="MarginContainer" parent="Root/Paper"]
+layout_mode = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 24
+
+[node name="Column" type="VBoxContainer" parent="Root/Paper/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Root/Paper/Margin/Column"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.231, 0.165, 0.102, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 40
+text = "Sổ manh mối"
+
+[node name="Rule" type="HSeparator" parent="Root/Paper/Margin/Column"]
+layout_mode = 2
+theme_override_styles/separator = SubResource("Rule")
+
+[node name="Body" type="Control" parent="Root/Paper/Margin/Column"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Scroll" type="ScrollContainer" parent="Root/Paper/Margin/Column/Body"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_scroll_mode = 0
+
+[node name="ClueList" type="VBoxContainer" parent="Root/Paper/Margin/Column/Body/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="EmptyLabel" type="Label" parent="Root/Paper/Margin/Column/Body"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.353, 0.275, 0.188, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "Chưa có manh mối nào.
+Hãy khám xét các vật ở hiện trường."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Footer" type="HBoxContainer" parent="Root/Paper/Margin/Column"]
+layout_mode = 2
+
+[node name="CountLabel" type="Label" parent="Root/Paper/Margin/Column/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.541, 0.42, 0.227, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 22
+text = "0 manh mối"
+vertical_alignment = 1
+
+[node name="CloseButton" type="Button" parent="Root/Paper/Margin/Column/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 64)
+layout_mode = 2
+text = "Đóng"

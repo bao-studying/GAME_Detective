@@ -1,6 +1,29 @@
-[gd_resource type="Theme" load_steps=2 format=3]
+[gd_resource type="Theme" load_steps=5 format=3]
 
 [ext_resource type="FontFile" path="res://art/fonts/BlackOpsOne-Regular.ttf" id="1_font"]
+
+[sub_resource type="StyleBoxFlat" id="Btn_normal"]
+bg_color = Color(0.165, 0.227, 0.306, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.949, 0.722, 0.294, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 16.0
+content_margin_right = 16.0
+
+[sub_resource type="StyleBoxFlat" id="Btn_pressed"]
+bg_color = Color(0.949, 0.722, 0.294, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 16.0
+content_margin_right = 16.0
 
 [resource]
 default_font = ExtResource("1_font")
@@ -8,3 +31,12 @@ default_font_size = 22
 Label/colors/font_color = Color(0.957, 0.922, 0.851, 1)
 Label/colors/font_outline_color = Color(0.11, 0.153, 0.2, 1)
 Label/constants/outline_size = 6
+Button/colors/font_color = Color(0.957, 0.922, 0.851, 1)
+Button/colors/font_hover_color = Color(0.957, 0.922, 0.851, 1)
+Button/colors/font_pressed_color = Color(0.11, 0.153, 0.2, 1)
+Button/colors/font_hover_pressed_color = Color(0.11, 0.153, 0.2, 1)
+Button/styles/normal = SubResource("Btn_normal")
+Button/styles/hover = SubResource("Btn_normal")
+Button/styles/pressed = SubResource("Btn_pressed")
+Button/styles/hover_pressed = SubResource("Btn_pressed")
+Button/styles/focus = SubResource("Btn_normal")

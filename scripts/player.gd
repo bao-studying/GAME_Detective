@@ -14,6 +14,8 @@ extends CharacterBody3D
 const FLASHLIGHT_RANGE := 7.0
 const FLASHLIGHT_HALF_ANGLE_DEG := 30.0
 
+signal flashlight_toggled(on: bool)
+
 var has_flashlight: bool = false
 var flashlight_on: bool = false
 
@@ -32,6 +34,7 @@ func toggle_flashlight() -> bool:
 		return false
 	flashlight_on = not flashlight_on
 	_flashlight.visible = flashlight_on
+	flashlight_toggled.emit(flashlight_on)
 	return flashlight_on
 
 

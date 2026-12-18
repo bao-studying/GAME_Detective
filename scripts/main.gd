@@ -7,6 +7,7 @@ const DIALOGUE_REOPEN_DELAY_MS := 300
 @onready var player: Player = $Player
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var hud: Hud = $HUD
+@onready var notebook: ClueNotebook = $ClueNotebook
 
 var found_clues: Array[String] = []
 ## Công cụ đã nhặt (chưa lưu vào file save; định dạng save sẽ chốt ở task 09).
@@ -29,6 +30,11 @@ func _ready() -> void:
 		item.interacted.connect(_on_interacted)
 		item.too_far.connect(_on_too_far)
 	Dialogic.timeline_ended.connect(_on_dialogue_ended)
+
+	hud.notebook_pressed.connect(_toggle_notebook)
+	hud.flashlight_pressed.connect(player.toggle_flashlight)
+	player.flashlight_toggled.connect(hud.set_flashlight_on)
+	notebook.closed.connect(_on_notebook_closed)
 
 	for node in get_tree().get_nodes_in_group("light_reveal"):
 		(node as LightReveal).revealed.connect(_on_revealed)
@@ -53,6 +59,27 @@ func _process(_delta: float) -> void:
 				if not first:
 					hud.show_message("Khu vực: %s" % current_area)
 			break
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("open_notebook"):
+		_toggle_notebook()
+
+
+## Mở/đóng sổ manh mối (nút trên HUD hoặc phím J). Không mở khi đang hội thoại.
+func _toggle_notebook() -> void:
+	if notebook.visible:
+		notebook.close()
+		return
+	if Dialogic.current_timeline != null:
+		return
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(false)
+	notebook.open(found_clues)
+
+
+func _on_notebook_closed() -> void:
+	player.set_physics_process(true)
 
 
 ## Một điểm vào chung cho mọi tương tác; chia việc theo loại.
@@ -97,7 +124,8 @@ func _pick_up(tool: ToolPickup) -> void:
 	tool.queue_free()
 	if tool.tool_id == &"flashlight":
 		player.has_flashlight = true
-		hud.show_message("Đã nhặt: %s (nhấn F để bật/tắt)" % tool.display_name)
+		hud.show_flashlight_button(true)
+		hud.show_message("Đã nhặt: %s (nhấn F hoặc nút Đèn pin)" % tool.display_name)
 	else:
 		hud.show_message("Đã nhặt: %s" % tool.display_name)
 
@@ -114,7 +142,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return notebook.visible or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:

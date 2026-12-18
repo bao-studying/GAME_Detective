@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="2_player"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/locations/crime_area.tscn" id="7_area"]
 [ext_resource type="PackedScene" path="res://scenes/dev/tool_flashlight.tscn" id="8_tool"]
 [ext_resource type="PackedScene" path="res://scenes/dev/hidden_footprint.tscn" id="9_hidden"]
+[ext_resource type="PackedScene" path="res://scenes/ui/clue_notebook.tscn" id="10_notebook"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -64,3 +65,5 @@ near = 0.1
 far = 80.0
 
 [node name="HUD" parent="." instance=ExtResource("3_hud")]
+
+[node name="ClueNotebook" parent="." instance=ExtResource("10_notebook")]
