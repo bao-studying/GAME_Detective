@@ -70,10 +70,16 @@ func _on_interacted(item: Interactable) -> void:
 
 func _examine(item: Interactable) -> void:
 	var id := String(item.clue_id)
-	if id not in found_clues:
-		found_clues.append(id)
-		SaveManager.save_game({"found_clues": found_clues})
-	hud.show_message("Đã khám xét: %s" % item.display_name)
+	var clue := ClueDatabase.get_clue(id)
+	if clue.is_empty():
+		push_warning("Manh mối %s chưa có trong data/clues.json" % id)
+	var clue_name := str(clue.get("name", item.display_name))
+	if id in found_clues:
+		hud.show_message(tr("Đã có trong sổ: %s") % clue_name)
+		return
+	found_clues.append(id)
+	SaveManager.save_game({"found_clues": found_clues})
+	hud.show_message(tr("Tìm thấy manh mối: %s") % clue_name)
 
 
 func _talk(npc: DialogueTrigger) -> void:
