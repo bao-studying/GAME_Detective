@@ -10,6 +10,37 @@ extends CharacterBody3D
 @export var gravity: float = 20.0
 @export var camera_rig: Node3D
 
+## Đèn pin: chỉ bật được sau khi nhặt. Góc chiếu và tầm xa dùng chung với LightReveal.
+const FLASHLIGHT_RANGE := 7.0
+const FLASHLIGHT_HALF_ANGLE_DEG := 30.0
+
+var has_flashlight: bool = false
+var flashlight_on: bool = false
+
+@onready var _flashlight: SpotLight3D = $Flashlight
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_flashlight"):
+		toggle_flashlight()
+
+
+## Bật/tắt đèn pin. Trả về trạng thái sau khi đổi (false nếu chưa có đèn).
+## Nút cảm ứng trên giao diện gọi hàm này.
+func toggle_flashlight() -> bool:
+	if not has_flashlight:
+		return false
+	flashlight_on = not flashlight_on
+	_flashlight.visible = flashlight_on
+	return flashlight_on
+
+
+## Hướng nhìn trên mặt phẳng ngang (mũi nhân vật chỉ về +Z cục bộ).
+func facing() -> Vector3:
+	var f := global_transform.basis.z
+	f.y = 0.0
+	return f.normalized()
+
 
 func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")

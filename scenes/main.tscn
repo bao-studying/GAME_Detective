@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="2_player"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/dev/dialogue_test_npc.tscn" id="6_npc"]
 [ext_resource type="PackedScene" path="res://scenes/locations/crime_area.tscn" id="7_area"]
 [ext_resource type="PackedScene" path="res://scenes/dev/tool_flashlight.tscn" id="8_tool"]
+[ext_resource type="PackedScene" path="res://scenes/dev/hidden_footprint.tscn" id="9_hidden"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
@@ -38,6 +39,9 @@ position = Vector3(-9, 0, -3)
 
 [node name="ToolFlashlight" parent="." instance=ExtResource("8_tool")]
 position = Vector3(-9.5, 0, 2.5)
+
+[node name="HiddenFootprint" parent="." instance=ExtResource("9_hidden")]
+position = Vector3(-14.5, 0, 4)
 
 [node name="CameraRig" type="Node3D" parent="."]
 physics_interpolation_mode = 2

@@ -36,3 +36,10 @@ surface_material_override/0 = SubResource("StandardMaterial3D_nose")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.8, 0)
 shape = SubResource("CapsuleShape3D_body")
+
+[node name="Flashlight" type="SpotLight3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 0.9396926, -0.3420201, 0, -0.3420201, -0.9396926, 0, 1.1, 0.3)
+visible = false
+light_energy = 3.0
+spot_range = 7.0
+spot_angle = 30.0

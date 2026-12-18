@@ -30,6 +30,9 @@ func _ready() -> void:
 		item.too_far.connect(_on_too_far)
 	Dialogic.timeline_ended.connect(_on_dialogue_ended)
 
+	for node in get_tree().get_nodes_in_group("light_reveal"):
+		(node as LightReveal).revealed.connect(_on_revealed)
+
 	for node in get_tree().get_nodes_in_group("area_zones"):
 		_zones.append(node as AreaZone)
 
@@ -86,7 +89,15 @@ func _pick_up(tool: ToolPickup) -> void:
 	if id not in tools:
 		tools.append(id)
 	tool.queue_free()
-	hud.show_message("Đã nhặt: %s" % tool.display_name)
+	if tool.tool_id == &"flashlight":
+		player.has_flashlight = true
+		hud.show_message("Đã nhặt: %s (nhấn F để bật/tắt)" % tool.display_name)
+	else:
+		hud.show_message("Đã nhặt: %s" % tool.display_name)
+
+
+func _on_revealed(item: LightReveal) -> void:
+	hud.show_message("Đèn pin chiếu ra: %s" % item.display_name)
 
 
 func _on_dialogue_ended() -> void:
