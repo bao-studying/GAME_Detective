@@ -28,7 +28,15 @@ const ROOM_D := 18.0
 @export var lamp_energy := 1.5
 @export var lamp_range := 9.0
 
+const DOOR_X := 6.0
+const DOOR_HALF_GAP := 1.5
+const DOOR_OPEN_ANGLE := deg_to_rad(85.0)
+const DOOR_SPEED := 7.0
+
 var _mat_cache: Dictionary = {}
+var _door_leaves: Array[Node3D] = []   # [cánh phía -Z, cánh phía +Z]
+var _door_angle := 0.0                 # góc mở hiện tại (có dấu: + là đẩy về phía sân)
+var _player: Node3D
 
 
 func _ready() -> void:
@@ -37,6 +45,11 @@ func _ready() -> void:
 	_build_living_room()
 	_build_kitchen()
 	_build_garden()
+	_build_garden_door()
+
+
+func _process(delta: float) -> void:
+	_update_garden_door(delta)
 
 
 # --- Sàn và tường ------------------------------------------------------------------
@@ -300,6 +313,47 @@ func _post_lamp(parent: Node3D, pos: Vector3) -> void:
 	_cylinder(parent, pos + Vector3(0, 1.1, 0), 0.06, 2.2, trim_color)
 	_blob(parent, pos + Vector3(0, 2.25, 0), Vector3(0.22, 0.26, 0.22), lamp_color, false, 1.8)
 	_light(parent, pos + Vector3(0, 2.2, 0), lamp_color, lamp_energy, lamp_range)
+
+
+# --- Cửa hai cánh ra sân sau ---------------------------------------------------------
+
+## Hai cánh cửa gỗ nâu đẩy ra vào: gắn bản lề ở hai bên khung cửa. Nhân vật đến gần thì cánh
+## tự bật mở theo hướng đi (bị "đẩy" ra phía trước), đi xa thì khép lại. Không có va chạm nên không kẹt người.
+func _build_garden_door() -> void:
+	var door := Node3D.new()
+	door.name = "GardenDoor"
+	add_child(door)
+	var door_wood := Color(0.45, 0.27, 0.14)
+	var leaf_len := DOOR_HALF_GAP - 0.05
+	for side in [-1.0, 1.0]:
+		var hinge := Node3D.new()
+		hinge.name = "LeafMinusZ" if side < 0.0 else "LeafPlusZ"
+		hinge.position = Vector3(DOOR_X, 0, side * DOOR_HALF_GAP)
+		door.add_child(hinge)
+		var c: float = -side * leaf_len / 2.0   # cánh trải về phía giữa lối đi
+		_box(hinge, Vector3(0, 0.8, c), Vector3(0.1, 1.6, leaf_len), door_wood)
+		_box(hinge, Vector3(0.06, 0.8, c), Vector3(0.03, 1.3, leaf_len - 0.25), door_wood.lightened(0.12))
+		_box(hinge, Vector3(0.06, 0.8, c), Vector3(0.035, 1.0, 0.05), door_wood.darkened(0.25))
+		_blob(hinge, Vector3(0.12, 0.85, -side * (leaf_len - 0.18)), Vector3(0.05, 0.05, 0.05), gold_color)
+		_blob(hinge, Vector3(-0.12, 0.85, -side * (leaf_len - 0.18)), Vector3(0.05, 0.05, 0.05), gold_color)
+		_door_leaves.append(hinge)
+
+
+func _update_garden_door(delta: float) -> void:
+	if _door_leaves.is_empty():
+		return
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("player") as Node3D
+	var target := 0.0
+	if _player != null:
+		var rel := _player.global_position - global_position - Vector3(DOOR_X, 0, 0)
+		if absf(rel.z) < DOOR_HALF_GAP + 0.8 and absf(rel.x) < 1.8:
+			# Đứng bên bếp (x < 6) thì đẩy cánh ra phía sân (+X) và ngược lại.
+			target = DOOR_OPEN_ANGLE * (1.0 if rel.x < 0.0 else -1.0)
+	_door_angle = lerpf(_door_angle, target, clampf(delta * DOOR_SPEED, 0.0, 1.0))
+	# Cánh -Z trải về +Z: xoay +θ hất về +X. Cánh +Z trải về -Z: xoay -θ hất về +X.
+	_door_leaves[0].rotation.y = _door_angle
+	_door_leaves[1].rotation.y = -_door_angle
 
 
 # --- Hàm hỗ trợ dựng mesh -------------------------------------------------------------------
