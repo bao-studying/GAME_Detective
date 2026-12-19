@@ -53,12 +53,12 @@ const COAT_Z_SCALE := 0.84
 @export var hair_color := Color(0.30, 0.19, 0.13)
 @export var cap_color := Color(0.56, 0.54, 0.46)
 @export var cap_dark_color := Color(0.40, 0.38, 0.32)
-@export var coat_color := Color(0.30, 0.56, 0.36)
-@export var coat_dark_color := Color(0.22, 0.42, 0.28)
+@export var coat_color := Color(0.66, 0.45, 0.26)
+@export var coat_dark_color := Color(0.44, 0.28, 0.15)
 @export var sweater_color := Color(1.0, 0.66, 0.18)
 @export var pants_color := Color(0.24, 0.30, 0.46)
 @export var shoe_color := Color(0.60, 0.34, 0.18)
-@export var leather_color := Color(0.80, 0.48, 0.20)
+@export var leather_color := Color(0.34, 0.20, 0.11)
 @export var glasses_color := Color(0.58, 0.32, 0.14)
 @export var brass_color := Color(1.0, 0.82, 0.30)
 @export var eye_color := Color(0.14, 0.11, 0.12)
@@ -81,6 +81,8 @@ class Pose:
 	var kn_l := 0.0
 	var th_r := 0.0
 	var kn_r := 0.0
+	## Góc xoay của vạt áo quanh đai lưng: dương = gấu áo bay ra sau.
+	var skirt := 0.0
 
 	## Trộn tư thế này về phía `o` với trọng số w (0..1).
 	func mix(o: Pose, w: float) -> void:
@@ -97,6 +99,7 @@ class Pose:
 		kn_l = lerpf(kn_l, o.kn_l, w)
 		th_r = lerpf(th_r, o.th_r, w)
 		kn_r = lerpf(kn_r, o.kn_r, w)
+		skirt = lerpf(skirt, o.skirt, w)
 
 
 var _material_cache: Dictionary = {}
@@ -104,6 +107,7 @@ var _mesh_cache: Dictionary = {}
 var _coat_cache := PackedVector2Array()
 
 var _hips: Node3D
+var _skirt: Node3D
 var _torso: Node3D
 var _neck: Node3D
 var _head: Node3D
@@ -237,6 +241,7 @@ func _idle_pose() -> Pose:
 	p.sh_r = 0.03 + 0.02 * breath
 	p.el_l = 0.12
 	p.el_r = 0.12
+	p.skirt = 0.02 * breath
 	return p
 
 
@@ -255,6 +260,8 @@ func _run_pose() -> Pose:
 	p.sh_r = 0.75 * s
 	p.el_l = 1.0
 	p.el_r = 1.0
+	# Vạt áo bay ra sau khi chạy và đung đưa theo nhịp bước.
+	p.skirt = 0.26 + 0.09 * sin(_phase * 2.0 + 0.6)
 	return p
 
 
@@ -277,6 +284,8 @@ func _pick_up_pose(t: float) -> Pose:
 	p.el_l = 0.3
 	p.sh_r = lerpf(1.0, 1.35, reach)
 	p.el_r = lerpf(0.3, 0.15, reach)
+	# Cúi sâu thì hất vạt áo ra sau cho khỏi chạm sàn.
+	p.skirt = 1.1
 	return p
 
 
@@ -291,6 +300,7 @@ func _inspect_pose(t: float) -> Pose:
 	p.el_r = 0.75
 	p.sh_l = 0.15
 	p.el_l = 0.2
+	p.skirt = 0.12
 	return p
 
 
@@ -306,6 +316,7 @@ func _apply(p: Pose) -> void:
 	_knee_l.rotation.x = p.kn_l
 	_thigh_r.rotation.x = -p.th_r
 	_knee_r.rotation.x = p.kn_r
+	_skirt.rotation.x = p.skirt
 
 
 # --- Dựng mô hình ------------------------------------------------------------
@@ -352,17 +363,38 @@ func _build_legs() -> void:
 			_knee_r = knee
 
 
-## Áo khoác dài là MỘT mặt tròn xoay liền khối (vai thoai thoải, eo hơi thắt, vạt xoè), ép dẹt theo z.
-## Không có vòng xuyến hay khối ghép nên không có đường lằn nào trên thân.
+## Thân người bên trong (áo len cam, hông quần) và áo măng tô nâu là các phần RỜI nhau:
+## thân trên áo (hở cổ chữ V), vạt áo (hở phía trước, xoay riêng quanh đai lưng nên đung đưa được),
+## đai lưng, cổ áo. Áo len cam lộ ra qua chỗ hở nên nhìn thấy rõ hai lớp.
 func _build_torso() -> void:
-	var coat := MeshInstance3D.new()
-	coat.name = "Coat"
-	coat.mesh = _coat_mesh()
-	coat.scale = Vector3(1.0, 1.0, COAT_Z_SCALE)
-	coat.set_surface_override_material(0, _material_for(coat_color))
-	_torso.add_child(coat)
-	# Áo len cam lộ ra ở ngực: dải hình chữ V nằm sát mặt áo (không phải miếng dán nổi).
-	_add_strip(_torso, _surface_strip(Vector2(0.0, 0.40), Vector2(0.0, 0.10), 0.07, 0.0, 0.0, 0.006), sweater_color)
+	# Thân trong.
+	_add(_torso, _capsule(0.19, 0.50), sweater_color, Vector3(0.0, 0.20, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, 0.82))
+	_blob(_hips, Vector3(0.19, 0.12, 0.15), pants_color, Vector3(0.0, -0.02, 0.0))
+
+	# Thân trên áo măng tô: kín, chỉ hở cổ chữ V, kết thúc dưới đai lưng.
+	var bodice := MeshInstance3D.new()
+	bodice.name = "CoatBodice"
+	bodice.mesh = _garment_mesh(0.48, -0.04, 0.75, 0.44, 0.0, 0.18, 0.0)
+	bodice.scale = Vector3(1.0, 1.0, COAT_Z_SCALE)
+	bodice.set_surface_override_material(0, _cloth_material(coat_color))
+	_torso.add_child(bodice)
+
+	# Vạt áo: một nút riêng đặt ở đai lưng, xoay độc lập (xem Pose.skirt), hở phía trước và xoè dần xuống gấu.
+	_skirt = Node3D.new()
+	_skirt.name = "CoatSkirt"
+	_skirt.position = Vector3(0.0, 0.03, 0.0)
+	_hips.add_child(_skirt)
+	var skirt_mesh := MeshInstance3D.new()
+	skirt_mesh.mesh = _garment_mesh(0.08, -0.345, 0.20, 0.08, 0.55, -0.345, -0.03)
+	skirt_mesh.scale = Vector3(1.02, 1.0, COAT_Z_SCALE * 1.02)
+	skirt_mesh.set_surface_override_material(0, _cloth_material(coat_color))
+	_skirt.add_child(skirt_mesh)
+
+	# Đai lưng và khoá, cổ áo dựng: các vật riêng gắn lên áo.
+	_add(_torso, _torus(0.225, 0.268), coat_dark_color, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, COAT_Z_SCALE))
+	_blob(_torso, Vector3(0.04, 0.034, 0.014), brass_color, Vector3(0.0, 0.03, 0.226), Vector3.ZERO, 12, 6)
+	_add(_torso, _torus(0.115, 0.17), coat_dark_color, Vector3(0.0, 0.455, 0.0), Vector3(-0.2, 0.0, 0.0), Vector3(1.0, 1.0, COAT_Z_SCALE))
+
 	# Cổ.
 	_neck = Node3D.new()
 	_neck.name = "Neck"
@@ -374,7 +406,7 @@ func _build_torso() -> void:
 ## Dây đeo chéo từ vai trái xuống hông phải là một dải liền bám theo mặt áo (cả trước lẫn sau),
 ## thu nhỏ dần ở đầu vai; cuối dây là chiếc túi đeo tròn có nắp.
 func _build_strap_and_bag() -> void:
-	_add_strip(_torso, _surface_strip(Vector2(-0.17, 0.40), Vector2(0.215, -0.04), 0.028, 0.028, 0.12, 0.011), leather_color)
+	_add_strip(_torso, _surface_strip(Vector2(-0.17, 0.40), Vector2(0.20, 0.06), 0.028, 0.028, 0.12, 0.011), leather_color)
 	_blob(_torso, Vector3(0.11, 0.095, 0.06), leather_color, Vector3(0.262, -0.07, 0.10))
 	_blob(_torso, Vector3(0.113, 0.05, 0.063), coat_dark_color, Vector3(0.262, 0.0, 0.105))
 	_blob(_torso, Vector3(0.022, 0.022, 0.014), brass_color, Vector3(0.262, -0.035, 0.16), Vector3.ZERO, 10, 6)
@@ -387,19 +419,21 @@ func _build_arms() -> void:
 		shoulder.position = Vector3(side * 0.265, 0.345, 0.0)
 		_torso.add_child(shoulder)
 		# Cánh tay là hai khúc cùng bán kính, mũ tròn trùng tâm tại vai và khuỷu nên liền mạch khi gập.
-		_limb(shoulder, ARM_RADIUS, 0.24, coat_color)
+		_limb(shoulder, ARM_RADIUS + 0.005, 0.24, coat_color)
 
 		var elbow := Node3D.new()
 		elbow.name = "Elbow"
 		elbow.position = Vector3(0.0, -0.24, 0.0)
 		shoulder.add_child(elbow)
-		_limb(elbow, ARM_RADIUS, 0.27, coat_color)
+		_limb(elbow, ARM_RADIUS + 0.005, 0.27, coat_color)
+		# Gấu tay áo len cam ló ra: vòng riêng quanh cổ tay áo.
+		_add(elbow, _torus(0.068, 0.094), sweater_color, Vector3(0.0, -0.215, 0.0))
 
 		var hand := Node3D.new()
 		hand.name = "Hand"
 		hand.position = Vector3(0.0, -0.27, 0.0)
 		elbow.add_child(hand)
-		_blob(hand, Vector3(0.075, 0.075, 0.075), skin_color)
+		_blob(hand, Vector3(0.078, 0.078, 0.078), skin_color)
 
 		if side > 0.0:
 			_shoulder_l = shoulder
@@ -612,23 +646,34 @@ func _coat_z(x: float, y: float) -> float:
 	return COAT_Z_SCALE * sqrt(maxf(r * r - x * x, 0.0))
 
 
-## Mặt tròn xoay trơn của áo khoác, quay hồ sơ quanh trục y. Pháp tuyến tính từ hồ sơ nên bóng liền mạch.
-func _coat_mesh() -> ArrayMesh:
-	var samples := _coat_samples()
-	var segments := 28
-	var rings := samples.size()
+## Một phần áo (tròn xoay trơn) lấy từ hồ sơ áo khoác trong khoảng độ cao [y_bottom, y_top], dịch y một đoạn y_shift.
+## Phía trước (+Z) để hở một khe: nửa góc hở nội suy tuyến tính từ gap_a (tại y_a) tới gap_b (tại y_b),
+## kẹp trong khoảng đó. Pháp tuyến tính từ hồ sơ nên bóng mượt. Vẽ hai mặt (xem _cloth_material).
+func _garment_mesh(y_top: float, y_bottom: float, gap_a: float, y_a: float, gap_b: float, y_b: float,
+		y_shift: float) -> ArrayMesh:
+	var pts := PackedVector2Array()
+	pts.append(Vector2(_coat_radius(y_top), y_top))
+	for sample in _coat_samples():
+		if sample.y < y_top - 0.001 and sample.y > y_bottom + 0.001:
+			pts.append(sample)
+	pts.append(Vector2(_coat_radius(y_bottom), y_bottom))
+	var segments := 32
+	var rings := pts.size()
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
 	for i in rings:
-		var p := samples[i]
-		var tangent := samples[mini(i + 1, rings - 1)] - samples[maxi(i - 1, 0)]
+		var p := pts[i]
+		var tangent := pts[mini(i + 1, rings - 1)] - pts[maxi(i - 1, 0)]
 		var n2 := Vector2(-tangent.y, tangent.x).normalized()
+		var gap := lerpf(gap_a, gap_b, clampf((p.y - y_a) / (y_b - y_a), 0.0, 1.0))
+		var a0 := PI * 0.5 + gap
+		var a1 := PI * 0.5 + TAU - gap
 		for j in segments + 1:
-			var a := TAU * float(j) / float(segments)
+			var a := lerpf(a0, a1, float(j) / float(segments))
 			var ca := cos(a)
 			var sa := sin(a)
-			verts.push_back(Vector3(p.x * ca, p.y, p.x * sa))
+			verts.push_back(Vector3(p.x * ca, p.y + y_shift, p.x * sa))
 			norms.push_back(Vector3(n2.x * ca, n2.y, n2.x * sa))
 	for i in rings - 1:
 		for j in segments:
@@ -691,21 +736,24 @@ func _surface_strip(top: Vector2, bottom: Vector2, w_top: float, w_bottom: float
 	return mesh
 
 
+## Vật liệu vải hai mặt (nhìn được cả mặt trong ở chỗ hở), dùng chung theo màu.
+func _cloth_material(color: Color) -> StandardMaterial3D:
+	var key := "d|" + color.to_html(true)
+	if _material_cache.has(key):
+		return _material_cache[key]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 1.0
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_material_cache[key] = mat
+	return mat
+
+
 ## Gắn một dải (mặt hai chiều, vì dải mỏng nhìn được từ cả hai phía) vào `parent`.
 func _add_strip(parent: Node3D, mesh: ArrayMesh, color: Color) -> MeshInstance3D:
-	var key := "d|" + color.to_html(true)
-	var mat: StandardMaterial3D
-	if _material_cache.has(key):
-		mat = _material_cache[key]
-	else:
-		mat = StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.roughness = 1.0
-		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_material_cache[key] = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.set_surface_override_material(0, mat)
+	mi.set_surface_override_material(0, _cloth_material(color))
 	parent.add_child(mi)
 	return mi
