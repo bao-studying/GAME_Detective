@@ -219,8 +219,8 @@ func _blob(radius: float) -> Mesh:
 	var m := SphereMesh.new()
 	m.radius = radius
 	m.height = radius * 2.0
-	m.radial_segments = 16
-	m.rings = 8
+	m.radial_segments = 12
+	m.rings = 6
 	return m
 
 
@@ -228,7 +228,7 @@ func _capsule(radius: float, height: float, segments: int) -> Mesh:
 	var m := CapsuleMesh.new()
 	m.radius = radius
 	m.height = height
-	m.radial_segments = maxi(segments, 12)
+	m.radial_segments = maxi(segments, 10)
 	m.rings = 4
 	return m
 
@@ -238,6 +238,6 @@ func _cylinder(top: float, bottom: float, height: float, segments: int) -> Mesh:
 	m.top_radius = top
 	m.bottom_radius = bottom
 	m.height = height
-	m.radial_segments = maxi(segments, 14)
+	m.radial_segments = maxi(segments, 10)
 	m.rings = 1
 	return m

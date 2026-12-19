@@ -34,6 +34,8 @@ func _ready() -> void:
 			var s := SphereMesh.new()
 			s.radius = 0.05
 			s.height = 0.1
+			s.radial_segments = 8
+			s.rings = 4
 			knob.mesh = s
 			knob.position = Vector3(-side * (leaf_len - 0.18), 0.85, z)
 			knob.material_override = _mat(Color(1.0, 0.8, 0.28))

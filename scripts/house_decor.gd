@@ -26,8 +26,8 @@ const ROOM_D := 18.0
 @export var lamp_color := Color(1.0, 0.78, 0.45)
 
 @export_group("Ánh sáng")
-@export var lamp_energy := 2.2
-@export var lamp_range := 10.0
+@export var lamp_energy := 2.4
+@export var lamp_range := 7.0
 @export var moon_color := Color(0.62, 0.74, 1.0)
 
 const TEX_DIR := "res://art/textures/"
@@ -50,6 +50,8 @@ var _player: Node3D
 ## Đèn theo phòng: room -> [{light, mat, energy, emission}]. Công tắc bật/tắt cả nhóm.
 var _lamps: Dictionary = {}
 var _lamp_tweens: Dictionary = {}
+var _all_lights: Array[OmniLight3D] = []
+var _cull_timer := 0.0
 
 
 func _ready() -> void:
@@ -63,10 +65,15 @@ func _ready() -> void:
 	_build_entrance()
 	_build_switches()
 	_build_crime_scene()
+	_merge_static_meshes()
 
 
 func _process(delta: float) -> void:
 	_update_garden_door(delta)
+	_cull_timer -= delta
+	if _cull_timer <= 0.0:
+		_cull_timer = 0.2
+		_cull_lights()
 
 
 # --- Sàn và tường ------------------------------------------------------------------
@@ -470,6 +477,67 @@ func _update_garden_door(delta: float) -> void:
 	_door_leaves[1].rotation.y = -_door_angle
 
 
+# --- Tối ưu: cắt đèn xa, gộp mesh tĩnh ---------------------------------------------------
+
+## Chỉ bật đèn điểm đang sáng và ở gần nhân vật: mỗi điểm ảnh sàn chỉ chịu 1-2 đèn thay vì cả 7 đèn.
+func _cull_lights() -> void:
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("player") as Node3D
+	if _player == null:
+		return
+	var pos := _player.global_position
+	for l in _all_lights:
+		l.visible = l.light_energy > 0.02 and l.global_position.distance_to(pos) < l.omni_range + 4.0
+
+
+## Gộp các khối tĩnh có cùng vật liệu trong cùng một ô vuông 9 m thành một mesh để giảm số lần vẽ.
+## Không gộp cửa, công tắc, chụp đèn (cần di chuyển/đổi màu riêng).
+func _merge_static_meshes() -> void:
+	var cell := 9.0
+	var groups: Dictionary = {}
+	var originals: Array[MeshInstance3D] = []
+	var inv := global_transform.affine_inverse()
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or mi.has_meta("no_merge") or _is_dynamic(mi):
+			continue
+		var mat: Material = mi.material_override
+		if mat == null:
+			mat = mi.get_surface_override_material(0)
+		if mat == null:
+			continue
+		var gp := mi.global_position
+		var key := "%s|%d|%d" % [mat.get_instance_id(), floori(gp.x / cell), floori(gp.z / cell)]
+		if not groups.has(key):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groups[key] = {"st": st, "mat": mat}
+		(groups[key]["st"] as SurfaceTool).append_from(mi.mesh, 0, inv * mi.global_transform)
+		originals.append(mi)
+	for mi in originals:
+		mi.get_parent().remove_child(mi)
+		mi.queue_free()
+	var merged := Node3D.new()
+	merged.name = "Merged"
+	add_child(merged)
+	for key in groups:
+		var mesh := (groups[key]["st"] as SurfaceTool).commit()
+		mesh.surface_set_material(0, groups[key]["mat"])
+		var out := MeshInstance3D.new()
+		out.mesh = mesh
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		merged.add_child(out)
+
+
+func _is_dynamic(mi: Node) -> bool:
+	var n := mi.get_parent()
+	while n != null and n != self:
+		if n is SwingDoor or n is LightSwitch or n.name == "GardenDoor":
+			return true
+		n = n.get_parent()
+	return false
+
+
 # --- Đèn bật/tắt và công tắc ------------------------------------------------------------
 
 func _register_lamp(room: StringName, light: Light3D, shade: MeshInstance3D) -> void:
@@ -483,6 +551,7 @@ func _register_lamp(room: StringName, light: Light3D, shade: MeshInstance3D) -> 
 	# Mỗi chụp đèn dùng bản sao vật liệu riêng để tắt được độc lập.
 	var mat := (shade.get_surface_override_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
 	shade.set_surface_override_material(0, mat)
+	shade.set_meta("no_merge", true)
 	if not _lamps.has(room):
 		_lamps[room] = []
 	_lamps[room].append({"light": light, "mat": mat, "energy": light.light_energy, "emission": mat.emission_energy_multiplier})
@@ -570,8 +639,8 @@ func _build_entrance() -> void:
 	_box(r, Vector3(-12.0, 0.5, 14.2), Vector3(11.7, 1.0, 0.2), steel_color.darkened(0.55), true, 0.0)
 	_box(r, Vector3(-12.0, 1.05, 14.15), Vector3(11.7, 0.07, 0.07), steel_color.darkened(0.45))
 	_box(r, Vector3(-12.0, 0.2, 14.15), Vector3(11.7, 0.07, 0.07), steel_color.darkened(0.45))
-	for i in 24:
-		_box(r, Vector3(-17.7 + i * 0.5, 0.62, 14.15), Vector3(0.05, 0.85, 0.05), steel_color.darkened(0.45))
+	for i in 12:
+		_box(r, Vector3(-17.6 + i * 1.0, 0.62, 14.15), Vector3(0.07, 0.85, 0.07), steel_color.darkened(0.45))
 	# Xe máy dựng bên phải hiên, đèn hiên phía trái.
 	_motorbike(r, Vector3(-8.3, 0, 12.1))
 	_post_lamp(r, Vector3(-17.2, 0, 13.2))
@@ -738,6 +807,7 @@ func _light(parent: Node3D, pos: Vector3, color: Color, energy: float, light_ran
 	l.omni_range = light_range
 	l.shadow_enabled = false
 	parent.add_child(l)
+	_all_lights.append(l)
 	return l
 
 
@@ -811,7 +881,7 @@ func _cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, color
 	m.top_radius = radius
 	m.bottom_radius = radius
 	m.height = height
-	m.radial_segments = 20
+	m.radial_segments = 12
 	m.rings = 1
 	var mi := _mesh_node(parent, m, color, pos, emission)
 	mi.rotation = rot
@@ -826,8 +896,8 @@ func _blob(parent: Node3D, pos: Vector3, radii: Vector3, color: Color, solid := 
 	var m := SphereMesh.new()
 	m.radius = 1.0
 	m.height = 2.0
-	m.radial_segments = 16
-	m.rings = 8
+	m.radial_segments = 10
+	m.rings = 5
 	var mi := _mesh_node(parent, m, color, pos, emission)
 	mi.scale = radii
 	if solid:
