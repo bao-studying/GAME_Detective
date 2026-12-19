@@ -1,6 +1,6 @@
 class_name SoftProp
 extends Node3D
-## Hình dáng đồ vật/công cụ, dựng bằng mesh gốc Godot, cùng phong cách low-poly phẳng,
+## Hình dáng đồ vật/công cụ, dựng bằng mesh gốc Godot, cùng phong cách nhẵn mịn,
 ## không viền và cùng bảng màu rực với DetectiveModel (không dùng asset ngoài nên không dính giấy phép).
 ## Đặt làm node con "Visual" của vật tương tác; gốc toạ độ nằm ở mặt đất, mặt trước nhìn về +Z.
 ## Đổi `look` để chọn hình dáng. Thêm đồ mới: thêm một giá trị vào enum Look,
@@ -31,7 +31,7 @@ var _mesh_cache: Dictionary = {}
 var _glow_mat: StandardMaterial3D
 var _time := 0.0
 var _doors: Array[Node3D] = []
-var _door_sign: Array[float] = []
+var _door_targets: Array[Vector3] = []
 var _opened := false
 
 
@@ -54,14 +54,14 @@ func _process(delta: float) -> void:
 	_glow_mat.albedo_color.a = 0.30 + 0.18 * sin(_time * 3.0)
 
 
-## Mở cánh tủ (có hoạt hoạ). Gọi nhiều lần cũng chỉ mở một lần.
+## Mở cánh tủ / nắp hộp (có hoạt hoạ). Gọi nhiều lần cũng chỉ mở một lần.
 func open_doors() -> void:
 	if _opened:
 		return
 	_opened = true
 	for i in _doors.size():
 		var tw := create_tween()
-		tw.tween_property(_doors[i], "rotation:y", _door_sign[i] * DOOR_OPEN_ANGLE, DOOR_OPEN_TIME) \
+		tw.tween_property(_doors[i], "rotation", _door_targets[i], DOOR_OPEN_TIME) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -89,16 +89,29 @@ func _build_flashlight() -> void:
 
 func _build_crate() -> void:
 	var s := 0.9
-	_add(self, _box(Vector3(s, s - 0.08, s)), wood_color, Vector3(0, (s - 0.08) / 2.0, 0))
-	_add(self, _box(Vector3(s + 0.08, 0.08, s + 0.08)), wood_dark_color, Vector3(0, s - 0.04, 0))
+	var body_h := s - 0.08
+	_add(self, _box(Vector3(s, body_h, s)), wood_color, Vector3(0, body_h / 2.0, 0))
+	# Lòng hộp tối lộ ra khi mở nắp (nằm sát dưới nắp nên khi đóng không thấy).
+	_add(self, _box(Vector3(s - 0.14, 0.01, s - 0.14)), inside_color, Vector3(0, body_h + 0.005, 0))
 	for x in [-1, 1]:
 		for z in [-1, 1]:
-			_add(self, _box(Vector3(0.1, s - 0.08, 0.1)), wood_dark_color,
-					Vector3(x * s / 2.0, (s - 0.08) / 2.0, z * s / 2.0))
+			_add(self, _box(Vector3(0.1, body_h, 0.1)), wood_dark_color,
+					Vector3(x * s / 2.0, body_h / 2.0, z * s / 2.0))
 	for y in [0.25, 0.55]:
 		_add(self, _box(Vector3(s, 0.1, 0.03)), wood_dark_color, Vector3(0, y, s / 2.0 + 0.01))
 		_add(self, _box(Vector3(0.03, 0.1, s)), wood_dark_color, Vector3(s / 2.0 + 0.01, y, 0))
-	_add(self, _blob(0.05), brass_color, Vector3(0, 0.55, s / 2.0 + 0.04))
+	# Nắp gắn bản lề ở mép sau (z âm), bật lên khi khám xét.
+	var lid := Node3D.new()
+	lid.name = "Lid"
+	lid.position = Vector3(0, body_h + 0.04, -(s + 0.08) / 2.0)
+	add_child(lid)
+	_add(lid, _box(Vector3(s + 0.08, 0.08, s + 0.08)), wood_dark_color, Vector3(0, 0, (s + 0.08) / 2.0))
+	_add(lid, _blob(0.05), brass_color, Vector3(0, -0.04, s + 0.08), Vector3.ZERO)
+	_doors.append(lid)
+	_door_targets.append(Vector3(-deg_to_rad(80.0), 0.0, 0.0))
+	var item := get_parent() as Interactable
+	if item != null:
+		item.interacted.connect(_on_parent_interacted)
 
 
 func _build_cabinet() -> void:
@@ -125,7 +138,7 @@ func _build_cabinet() -> void:
 		_add(hinge, _blob(0.04), brass_color, Vector3(-sgn * (pw - 0.08), 0, 0.07))
 		_doors.append(hinge)
 		# Cánh trái (sgn = -1) xoay về -Y, cánh phải về +Y để cả hai mở ra phía +Z.
-		_door_sign.append(sgn)
+		_door_targets.append(Vector3(0.0, sgn * DOOR_OPEN_ANGLE, 0.0))
 	var item := get_parent() as Interactable
 	if item != null:
 		item.interacted.connect(_on_parent_interacted)
@@ -199,23 +212,23 @@ func _box(size: Vector3) -> BoxMesh:
 	return m
 
 
-## Khối cầu thô 8 cạnh, ép phẳng (dùng với scale để thành elip).
+## Khối cầu nhẵn (dùng với scale để thành elip).
 func _blob(radius: float) -> Mesh:
 	var m := SphereMesh.new()
 	m.radius = radius
 	m.height = radius * 2.0
-	m.radial_segments = 8
-	m.rings = 4
-	return _flatten(m)
+	m.radial_segments = 16
+	m.rings = 8
+	return m
 
 
 func _capsule(radius: float, height: float, segments: int) -> Mesh:
 	var m := CapsuleMesh.new()
 	m.radius = radius
 	m.height = height
-	m.radial_segments = segments
-	m.rings = 2
-	return _flatten(m)
+	m.radial_segments = maxi(segments, 12)
+	m.rings = 4
+	return m
 
 
 func _cylinder(top: float, bottom: float, height: float, segments: int) -> Mesh:
@@ -223,41 +236,6 @@ func _cylinder(top: float, bottom: float, height: float, segments: int) -> Mesh:
 	m.top_radius = top
 	m.bottom_radius = bottom
 	m.height = height
-	m.radial_segments = segments
+	m.radial_segments = maxi(segments, 14)
 	m.rings = 1
-	return _flatten(m)
-
-
-## Ép phẳng: mỗi tam giác có pháp tuyến riêng để ánh sáng tạo mảng sáng tối kiểu low-poly.
-func _flatten(source: Mesh) -> ArrayMesh:
-	var arrays := source.surface_get_arrays(0)
-	var src_verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var indices := PackedInt32Array()
-	if arrays[Mesh.ARRAY_INDEX] != null:
-		indices = arrays[Mesh.ARRAY_INDEX]
-	else:
-		for i in src_verts.size():
-			indices.append(i)
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	for i in range(0, indices.size() - 2, 3):
-		var a := src_verts[indices[i]]
-		var b := src_verts[indices[i + 1]]
-		var c := src_verts[indices[i + 2]]
-		var n := (a - c).cross(a - b)
-		if n.length_squared() < 0.0000000001:
-			continue
-		n = n.normalized()
-		verts.push_back(a)
-		verts.push_back(b)
-		verts.push_back(c)
-		normals.push_back(n)
-		normals.push_back(n)
-		normals.push_back(n)
-	var out := ArrayMesh.new()
-	var flat_arrays := []
-	flat_arrays.resize(Mesh.ARRAY_MAX)
-	flat_arrays[Mesh.ARRAY_VERTEX] = verts
-	flat_arrays[Mesh.ARRAY_NORMAL] = normals
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, flat_arrays)
-	return out
+	return m

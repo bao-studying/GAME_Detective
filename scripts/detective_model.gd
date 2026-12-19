@@ -474,14 +474,14 @@ func _build_flashlight_held() -> void:
 	_flashlight_held.name = "FlashlightHeld"
 	_flashlight_held.visible = false
 	_hand_l.add_child(_flashlight_held)
-	_add(_flashlight_held, _capsule(0.04, 0.26, 6), sweater_color, Vector3(0.0, -0.06, 0.0))
+	_add(_flashlight_held, _capsule(0.04, 0.26), sweater_color, Vector3(0.0, -0.06, 0.0))
 	var head := CylinderMesh.new()
 	head.top_radius = 0.068
 	head.bottom_radius = 0.048
 	head.height = 0.08
-	head.radial_segments = 6
+	head.radial_segments = 16
 	head.rings = 1
-	_add(_flashlight_held, _flatten(head), Color(0.36, 0.40, 0.48), Vector3(0.0, -0.22, 0.0), Vector3(PI, 0.0, 0.0))
+	_add(_flashlight_held, head, Color(0.36, 0.40, 0.48), Vector3(0.0, -0.22, 0.0), Vector3(PI, 0.0, 0.0))
 	var lens := _blob(_flashlight_held, Vector3(0.055, 0.012, 0.055), Color(1.0, 0.97, 0.75), Vector3(0.0, -0.265, 0.0))
 	var glow := StandardMaterial3D.new()
 	glow.albedo_color = Color(1.0, 0.97, 0.75)
