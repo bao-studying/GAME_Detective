@@ -101,6 +101,11 @@ var _elbow_l: Node3D
 var _shoulder_r: Node3D
 var _elbow_r: Node3D
 var _hand_r: Node3D
+var _hand_l: Node3D
+var _flashlight_held: Node3D
+## Đèn pin đang bật: giơ tay trái cầm đèn ra phía trước.
+var _flashlight_on := false
+var _light_weight := 0.0
 var _magnifier: Node3D
 
 var _body: CharacterBody3D
@@ -127,6 +132,9 @@ func _ready() -> void:
 	_build_arms()
 	_build_head()
 	_build_magnifier()
+	_build_flashlight_held()
+	if _body != null and _body.has_signal("flashlight_toggled"):
+		_body.connect("flashlight_toggled", _on_flashlight_toggled)
 	_apply(_idle_pose())
 
 
@@ -164,6 +172,13 @@ func _physics_process(delta: float) -> void:
 
 	var pose := _idle_pose()
 	pose.mix(_run_pose(), _run_weight)
+
+	# Cầm đèn pin: tay trái giơ ra trước (hành động nhặt/khám xét ghi đè lên bên dưới).
+	_light_weight = move_toward(_light_weight, 1.0 if _flashlight_on else 0.0, delta * 6.0)
+	if _light_weight > 0.0:
+		pose.sh_l = lerpf(pose.sh_l, 1.1, _light_weight)
+		pose.el_l = lerpf(pose.el_l, 0.45, _light_weight)
+	_flashlight_held.visible = _light_weight > 0.02 and not is_acting()
 
 	var magnifier_visible := false
 	if is_acting():
@@ -381,6 +396,7 @@ func _build_arms() -> void:
 		if side > 0.0:
 			_shoulder_l = shoulder
 			_elbow_l = elbow
+			_hand_l = hand
 		else:
 			_shoulder_r = shoulder
 			_elbow_r = elbow
@@ -440,6 +456,32 @@ func _build_magnifier() -> void:
 	glass.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	lens.set_surface_override_material(0, glass)
 	_magnifier.add_child(lens)
+
+
+## Đèn pin cầm tay: thân dọc theo -Y của bàn tay trái, nên khi giơ tay thì đầu đèn hướng ra trước.
+func _build_flashlight_held() -> void:
+	_flashlight_held = Node3D.new()
+	_flashlight_held.name = "FlashlightHeld"
+	_flashlight_held.visible = false
+	_hand_l.add_child(_flashlight_held)
+	_add(_flashlight_held, _capsule(0.04, 0.26, 6), sweater_color, Vector3(0.0, -0.06, 0.0))
+	var head := CylinderMesh.new()
+	head.top_radius = 0.068
+	head.bottom_radius = 0.048
+	head.height = 0.08
+	head.radial_segments = 6
+	head.rings = 1
+	_add(_flashlight_held, _flatten(head), Color(0.36, 0.40, 0.48), Vector3(0.0, -0.22, 0.0), Vector3(PI, 0.0, 0.0))
+	var lens := _blob(_flashlight_held, Vector3(0.055, 0.012, 0.055), Color(1.0, 0.97, 0.75), Vector3(0.0, -0.265, 0.0))
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(1.0, 0.97, 0.75)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.95, 0.6)
+	lens.set_surface_override_material(0, glow)
+
+
+func _on_flashlight_toggled(on: bool) -> void:
+	_flashlight_on = on
 
 
 # --- Hàm hỗ trợ dựng mesh ----------------------------------------------------
