@@ -1,12 +1,13 @@
 [gd_scene load_steps=33 format=3]
 
 [ext_resource type="Script" path="res://scripts/area_zone.gd" id="1_zone"]
+[ext_resource type="Script" path="res://scripts/house_decor.gd" id="2_decor"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_wall"]
-albedo_color = Color(0.165, 0.227, 0.306, 1)
+albedo_color = Color(0.43, 0.31, 0.26, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_furn"]
-albedo_color = Color(0.3, 0.36, 0.46, 1)
+albedo_color = Color(0.62, 0.40, 0.22, 1)
 
 [sub_resource type="StandardMaterial3D" id="Mat_floor0"]
 albedo_color = Color(0.2, 0.26, 0.34, 1)
@@ -287,3 +288,6 @@ position = Vector3(12.0, 0, 0)
 script = ExtResource("1_zone")
 display_name = "Sân sau"
 size = Vector2(12, 18)
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("2_decor")
