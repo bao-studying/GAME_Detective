@@ -25,8 +25,8 @@ const ROOM_D := 18.0
 @export var lamp_color := Color(1.0, 0.78, 0.45)
 
 @export_group("Ánh sáng")
-@export var lamp_energy := 1.5
-@export var lamp_range := 9.0
+@export var lamp_energy := 2.2
+@export var lamp_range := 10.0
 
 const DOOR_X := 6.0
 const DOOR_HALF_GAP := 1.5
