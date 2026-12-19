@@ -1,9 +1,9 @@
 class_name DetectiveModel
 extends Node3D
-## Mô hình thám tử phong cách hyper-casual isometric, dựng hoàn toàn bằng mesh gốc của Godot.
-## Khối tròn nhẵn (cầu, viên nang, vòng xuyến) với bóng mịn, màu phẳng sạch, không viền,
-## chi tiết tối giản: đầu tròn với hai chấm mắt, thân và tay chân mập gọn, bóng đổ mềm dưới chân.
-## Không dùng file ngoài.
+## Mô hình thám tử dạng mascot (khoảng 4 đầu), dựng hoàn toàn bằng mesh gốc của Godot, không dùng file ngoài.
+## Khối tròn nhẵn (cầu, viên nang, vòng xuyến, mặt tròn xoay, ống) với bóng mịn, không viền.
+## Trang phục: mũ newsboy có đường may, kính tròn gọng đậm, khăn vàng, áo măng tô nâu có ve áo (tách lớp khỏi
+## vest bên trong), đai lưng, quần jeans xắn gấu, bốt da, túi đeo chéo. Dáng đứng chủ động lệch trục, chạy có đà.
 ## Gốc toạ độ nằm ở chân, mặt nhìn về +Z, cao khoảng 1,55 m để khớp capsule va chạm.
 ## Chuyển động là hoạt ảnh thủ tục: đứng thở, chạy (theo vận tốc của CharacterBody3D cha),
 ## cúi nhặt đồ và khám xét bằng kính lúp. Hoạt ảnh chạy trong _physics_process để
@@ -45,23 +45,32 @@ const COAT_PROFILE := [
 const COAT_Z_SCALE := 0.84
 
 @export_group("Hình dáng")
-## Phóng to/thu nhỏ đầu quanh tâm đầu (1,0 = vừa phải, 1,3 = đầu to kiểu hyper-casual).
-@export_range(0.8, 1.5, 0.01) var head_scale := 1.2
+## Phóng to/thu nhỏ đầu quanh tâm đầu: 0,95 cho tỉ lệ khoảng 4 đầu (mascot); từ 1,2 trở lên là kiểu chibi.
+@export_range(0.8, 1.5, 0.01) var head_scale := 0.95
 
 @export_group("Màu sắc")
-@export var skin_color := Color(1.0, 0.80, 0.64)
-@export var hair_color := Color(0.30, 0.19, 0.13)
-@export var cap_color := Color(0.56, 0.54, 0.46)
-@export var cap_dark_color := Color(0.40, 0.38, 0.32)
-@export var coat_color := Color(0.66, 0.45, 0.26)
-@export var coat_dark_color := Color(0.44, 0.28, 0.15)
+@export var skin_color := Color(0.96, 0.76, 0.60)
+@export var hair_color := Color(0.27, 0.16, 0.10)
+@export var cap_color := Color(0.52, 0.50, 0.41)
+@export var cap_dark_color := Color(0.37, 0.35, 0.28)
+@export var coat_color := Color(0.64, 0.46, 0.28)
+@export var coat_dark_color := Color(0.50, 0.34, 0.19)
+@export var vest_color := Color(0.31, 0.21, 0.14)
+@export var scarf_color := Color(0.94, 0.72, 0.22)
 @export var sweater_color := Color(1.0, 0.66, 0.18)
-@export var pants_color := Color(0.24, 0.30, 0.46)
-@export var shoe_color := Color(0.60, 0.34, 0.18)
+@export var pants_color := Color(0.27, 0.40, 0.60)
+@export var pants_cuff_color := Color(0.58, 0.72, 0.86)
+@export var shoe_color := Color(0.44, 0.26, 0.14)
+@export var sole_color := Color(0.22, 0.14, 0.09)
 @export var leather_color := Color(0.34, 0.20, 0.11)
-@export var glasses_color := Color(0.58, 0.32, 0.14)
+@export var bag_color := Color(0.52, 0.31, 0.15)
+@export var glasses_color := Color(0.20, 0.12, 0.08)
 @export var brass_color := Color(1.0, 0.82, 0.30)
-@export var eye_color := Color(0.14, 0.11, 0.12)
+@export var eye_white_color := Color(0.98, 0.96, 0.93)
+@export var iris_color := Color(0.38, 0.22, 0.11)
+@export var eye_color := Color(0.10, 0.07, 0.07)
+@export var mouth_color := Color(0.52, 0.24, 0.22)
+@export var blush_color := Color(0.98, 0.62, 0.54)
 @export var shadow_alpha := 0.22
 
 
@@ -83,6 +92,9 @@ class Pose:
 	var kn_r := 0.0
 	## Góc xoay của vạt áo quanh đai lưng: dương = gấu áo bay ra sau.
 	var skirt := 0.0
+	## Xoay quanh trục dọc: vai (thân trên) và hông xoay ngược nhau cho dáng lệch trục. Dương = vai phải đưa ra trước.
+	var torso_yaw := 0.0
+	var hips_yaw := 0.0
 
 	## Trộn tư thế này về phía `o` với trọng số w (0..1).
 	func mix(o: Pose, w: float) -> void:
@@ -100,6 +112,8 @@ class Pose:
 		th_r = lerpf(th_r, o.th_r, w)
 		kn_r = lerpf(kn_r, o.kn_r, w)
 		skirt = lerpf(skirt, o.skirt, w)
+		torso_yaw = lerpf(torso_yaw, o.torso_yaw, w)
+		hips_yaw = lerpf(hips_yaw, o.hips_yaw, w)
 
 
 var _material_cache: Dictionary = {}
@@ -232,36 +246,51 @@ func _envelope(t: float, duration: float, rise: float, fall: float) -> float:
 	return smoothstep(0.0, rise, t) * (1.0 - smoothstep(duration - fall, duration, t))
 
 
+## Dáng đứng chủ động, không phải "khúc gỗ": trọng tâm dồn về phía trước, chân trái bước lên còn chân phải lùi sau,
+## vai xoay chéo ngược với hông, đầu quay nhẹ, hai tay buông lệch (trái ra sau, phải ra trước).
+## Nhờ vậy sang dáng chạy chỉ cần nhấn thêm đà, không phải đổi cả bộ khung.
 func _idle_pose() -> Pose:
 	var p := Pose.new()
 	var breath := sin(_idle_time * 2.0)
-	p.lean = 0.012 * breath
-	p.head_pitch = 0.025 * sin(_idle_time * 1.1)
-	p.sh_l = 0.03 + 0.02 * breath
-	p.sh_r = 0.03 + 0.02 * breath
-	p.el_l = 0.12
-	p.el_r = 0.12
-	p.skirt = 0.02 * breath
+	p.waist_y = 0.63
+	p.lean = 0.10 + 0.012 * breath
+	p.torso_yaw = 0.20
+	p.hips_yaw = -0.10
+	p.head_yaw = -0.14 + 0.03 * sin(_idle_time * 0.9)
+	p.head_pitch = -0.05 + 0.025 * sin(_idle_time * 1.1)
+	p.th_l = 0.24
+	p.kn_l = 0.16
+	p.th_r = -0.20
+	p.kn_r = 0.02
+	p.sh_l = -0.30 + 0.02 * breath
+	p.el_l = 0.55
+	p.sh_r = 0.38 + 0.02 * breath
+	p.el_r = 0.85
+	p.skirt = 0.06 + 0.02 * breath
 	return p
 
 
+## Chạy có đà: người chúi về trước, vai và hông xoay ngược nhau theo nhịp bước, tay co mạnh vung ngược chân.
 func _run_pose() -> Pose:
 	var p := Pose.new()
 	var s := sin(_phase)
 	var c := cos(_phase)
-	p.waist_y = 0.60 + 0.03 * absf(s)
-	p.lean = 0.14
-	p.head_pitch = -0.08
-	p.th_l = 0.8 * s
-	p.th_r = -0.8 * s
-	p.kn_l = 0.2 + 0.9 * clampf(c, 0.0, 1.0)
-	p.kn_r = 0.2 + 0.9 * clampf(-c, 0.0, 1.0)
-	p.sh_l = -0.75 * s
-	p.sh_r = 0.75 * s
-	p.el_l = 1.0
-	p.el_r = 1.0
+	p.waist_y = 0.59 + 0.035 * absf(s)
+	p.lean = 0.30
+	p.torso_yaw = 0.30 * s
+	p.hips_yaw = -0.16 * s
+	p.head_pitch = -0.22
+	p.head_yaw = -0.12 * s
+	p.th_l = 0.85 * s
+	p.th_r = -0.85 * s
+	p.kn_l = 0.25 + 1.0 * clampf(c, 0.0, 1.0)
+	p.kn_r = 0.25 + 1.0 * clampf(-c, 0.0, 1.0)
+	p.sh_l = -0.95 * s
+	p.sh_r = 0.95 * s
+	p.el_l = 1.35
+	p.el_r = 1.35
 	# Vạt áo bay ra sau khi chạy và đung đưa theo nhịp bước.
-	p.skirt = 0.26 + 0.09 * sin(_phase * 2.0 + 0.6)
+	p.skirt = 0.45 + 0.12 * sin(_phase * 2.0 + 0.6)
 	return p
 
 
@@ -306,7 +335,8 @@ func _inspect_pose(t: float) -> Pose:
 
 func _apply(p: Pose) -> void:
 	_hips.position = Vector3(0.0, p.waist_y, p.waist_z)
-	_torso.rotation.x = p.lean
+	_hips.rotation.y = p.hips_yaw
+	_torso.rotation = Vector3(p.lean, p.torso_yaw, 0.0)
 	_neck.rotation = Vector3(p.head_pitch, p.head_yaw, 0.0)
 	_shoulder_l.rotation = Vector3(-p.sh_l, 0.0, ARM_SPLAY)
 	_elbow_l.rotation.x = -p.el_l
@@ -350,10 +380,14 @@ func _build_legs() -> void:
 		knee.name = "Knee"
 		knee.position = Vector3(0.0, -THIGH, 0.0)
 		thigh.add_child(knee)
-		# Cẳng chân ngắn hơn SHIN một chút để mũ tròn dưới cùng chạm sàn (giày che phần này).
+		# Cẳng chân ngắn hơn SHIN một chút để mũ tròn dưới cùng chạm sàn (bốt che phần này).
 		_limb(knee, LEG_RADIUS, SHIN - 0.04, pants_color)
-		# Giày tròn mập, mũi chìa ra phía trước.
-		_blob(knee, Vector3(0.10, 0.07, 0.15), shoe_color, Vector3(0.0, -0.275, 0.045))
+		# Gấu quần jeans xắn lên: vòng sáng màu ngay trên cổ bốt.
+		_add(knee, _torus(0.07, 0.108), pants_cuff_color, Vector3(0.0, -0.13, 0.0))
+		# Bốt da: cổ bốt, bàn bốt mập bo tròn chìa mũi ra trước, đế dày sẫm màu.
+		_add(knee, _capsule(0.092, 0.17), shoe_color, Vector3(0.0, -0.235, 0.0))
+		_blob(knee, Vector3(0.10, 0.075, 0.165), shoe_color, Vector3(0.0, -0.275, 0.05))
+		_blob(knee, Vector3(0.105, 0.022, 0.175), sole_color, Vector3(0.0, -0.327, 0.05))
 
 		if side > 0.0:
 			_thigh_l = thigh
@@ -363,12 +397,12 @@ func _build_legs() -> void:
 			_knee_r = knee
 
 
-## Thân người bên trong (áo len cam, hông quần) và áo măng tô nâu là các phần RỜI nhau:
-## thân trên áo (hở cổ chữ V), vạt áo (hở phía trước, xoay riêng quanh đai lưng nên đung đưa được),
-## đai lưng, cổ áo. Áo len cam lộ ra qua chỗ hở nên nhìn thấy rõ hai lớp.
+## Thân người bên trong (vest nâu sẫm, hông quần) và áo măng tô nâu là các phần RỜI nhau:
+## thân trên áo (hở cổ chữ V, có ve áo), vạt áo (hở phía trước, xoay riêng quanh đai lưng nên đung đưa được),
+## đai lưng, cổ áo dựng, khăn vàng. Vest lộ ra qua chỗ hở nên nhìn thấy rõ hai lớp.
 func _build_torso() -> void:
 	# Thân trong.
-	_add(_torso, _capsule(0.19, 0.50), sweater_color, Vector3(0.0, 0.20, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, 0.82))
+	_add(_torso, _capsule(0.19, 0.50), vest_color, Vector3(0.0, 0.20, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, 0.82))
 	_blob(_hips, Vector3(0.19, 0.12, 0.15), pants_color, Vector3(0.0, -0.02, 0.0))
 
 	# Thân trên áo măng tô: kín, chỉ hở cổ chữ V, kết thúc dưới đai lưng.
@@ -390,10 +424,21 @@ func _build_torso() -> void:
 	skirt_mesh.set_surface_override_material(0, _cloth_material(coat_color))
 	_skirt.add_child(skirt_mesh)
 
-	# Đai lưng và khoá, cổ áo dựng: các vật riêng gắn lên áo.
-	_add(_torso, _torus(0.225, 0.268), coat_dark_color, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, COAT_Z_SCALE))
-	_blob(_torso, Vector3(0.04, 0.034, 0.014), brass_color, Vector3(0.0, 0.03, 0.226), Vector3.ZERO, 12, 6)
+	# Ve áo: hai dải sẫm màu chạy dọc hai mép chỗ hở chữ V, nằm trên phần áo kín cạnh mép.
+	for side: float in [1.0, -1.0]:
+		_add_strip(_torso, _surface_strip(Vector2(side * 0.133, 0.44), Vector2(side * 0.101, 0.30), 0.017, 0.017, 0.0, 0.012, false), coat_dark_color)
+		_add_strip(_torso, _surface_strip(Vector2(side * 0.101, 0.30), Vector2(side * 0.031, 0.18), 0.017, 0.015, 0.0, 0.012, false), coat_dark_color)
+
+	# Đai lưng da và khoá đồng, cổ áo dựng: các vật riêng gắn lên áo.
+	_add(_torso, _torus(0.225, 0.268), leather_color, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, COAT_Z_SCALE))
+	_blob(_torso, Vector3(0.046, 0.04, 0.016), brass_color, Vector3(0.0, 0.03, 0.226), Vector3.ZERO, 12, 6)
 	_add(_torso, _torus(0.115, 0.17), coat_dark_color, Vector3(0.0, 0.455, 0.0), Vector3(-0.2, 0.0, 0.0), Vector3(1.0, 1.0, COAT_Z_SCALE))
+
+	# Khăn quàng vàng: vòng dày quanh cổ, nút thắt và hai đuôi khăn rủ xuống ngực.
+	_add(_torso, _torus(0.06, 0.16), scarf_color, Vector3(0.0, 0.46, 0.01), Vector3(-0.15, 0.0, 0.0), Vector3(1.0, 1.0, 0.9))
+	_blob(_torso, Vector3(0.055, 0.06, 0.045), scarf_color, Vector3(0.05, 0.415, 0.14))
+	_add(_torso, _capsule(0.03, 0.20), scarf_color, Vector3(0.055, 0.31, 0.15), Vector3(0.10, 0.0, 0.06))
+	_add(_torso, _capsule(0.03, 0.15), scarf_color, Vector3(0.02, 0.34, 0.145), Vector3(0.10, 0.0, -0.10))
 
 	# Cổ.
 	_neck = Node3D.new()
@@ -404,12 +449,12 @@ func _build_torso() -> void:
 
 
 ## Dây đeo chéo từ vai trái xuống hông phải là một dải liền bám theo mặt áo (cả trước lẫn sau),
-## thu nhỏ dần ở đầu vai; cuối dây là chiếc túi đeo tròn có nắp.
+## thu nhỏ dần ở đầu vai; cuối dây là chiếc túi đeo da có nắp và khoá đồng.
 func _build_strap_and_bag() -> void:
-	_add_strip(_torso, _surface_strip(Vector2(-0.17, 0.40), Vector2(0.20, 0.06), 0.028, 0.028, 0.12, 0.011), leather_color)
-	_blob(_torso, Vector3(0.11, 0.095, 0.06), leather_color, Vector3(0.262, -0.07, 0.10))
-	_blob(_torso, Vector3(0.113, 0.05, 0.063), coat_dark_color, Vector3(0.262, 0.0, 0.105))
-	_blob(_torso, Vector3(0.022, 0.022, 0.014), brass_color, Vector3(0.262, -0.035, 0.16), Vector3.ZERO, 10, 6)
+	_add_strip(_torso, _surface_strip(Vector2(-0.17, 0.40), Vector2(0.20, 0.06), 0.030, 0.030, 0.12, 0.011), leather_color)
+	_blob(_torso, Vector3(0.125, 0.105, 0.068), bag_color, Vector3(0.275, -0.075, 0.09))
+	_blob(_torso, Vector3(0.13, 0.06, 0.072), leather_color, Vector3(0.275, 0.005, 0.095))
+	_blob(_torso, Vector3(0.026, 0.028, 0.014), brass_color, Vector3(0.275, -0.03, 0.158), Vector3.ZERO, 12, 6)
 
 
 func _build_arms() -> void:
@@ -426,14 +471,14 @@ func _build_arms() -> void:
 		elbow.position = Vector3(0.0, -0.24, 0.0)
 		shoulder.add_child(elbow)
 		_limb(elbow, ARM_RADIUS + 0.005, 0.27, coat_color)
-		# Gấu tay áo len cam ló ra: vòng riêng quanh cổ tay áo.
-		_add(elbow, _torus(0.068, 0.094), sweater_color, Vector3(0.0, -0.215, 0.0))
+		# Gấu tay áo măng tô xắn lên: vòng sẫm màu riêng quanh cổ tay áo.
+		_add(elbow, _torus(0.07, 0.102), coat_dark_color, Vector3(0.0, -0.205, 0.0))
 
 		var hand := Node3D.new()
 		hand.name = "Hand"
 		hand.position = Vector3(0.0, -0.27, 0.0)
 		elbow.add_child(hand)
-		_blob(hand, Vector3(0.078, 0.078, 0.078), skin_color)
+		_blob(hand, Vector3(0.082, 0.082, 0.082), skin_color)
 
 		if side > 0.0:
 			_shoulder_l = shoulder
@@ -445,7 +490,8 @@ func _build_arms() -> void:
 			_hand_r = hand
 
 
-## Đầu tròn nhẵn với gương mặt tối giản: hai chấm mắt, kính tròn mảnh, mũ newsboy.
+## Đầu tròn nhẵn với gương mặt có hồn: mắt (tròng trắng, tròng đen, đồng tử, ánh sáng), lông mày, kính tròn gọng đậm,
+## mũi, miệng cười, má hồng, tóc mai; mũ newsboy có đường may và núm.
 ## Mọi toạ độ tính theo tâm đầu, bán kính gốc 0,2; head_scale phóng đại cả đầu quanh tâm.
 func _build_head() -> void:
 	_head = Node3D.new()
@@ -455,24 +501,51 @@ func _build_head() -> void:
 	_neck.add_child(_head)
 
 	_blob(_head, Vector3(0.20, 0.205, 0.195), skin_color, Vector3.ZERO, Vector3.ZERO, 28, 14)
-	# Tóc ở gáy và hai bên, tai nhỏ.
+	# Tóc ở gáy và hai bên.
 	_blob(_head, Vector3(0.205, 0.17, 0.20), hair_color, Vector3(0.0, 0.04, -0.03), Vector3.ZERO, 28, 14)
 	for side: float in [1.0, -1.0]:
+		# Tai và tóc mai.
 		_blob(_head, Vector3(0.03, 0.045, 0.04), skin_color, Vector3(side * 0.198, -0.03, 0.0), Vector3.ZERO, 12, 6)
-		# Mắt chỉ là hai chấm đen bầu dục.
-		_blob(_head, Vector3(0.024, 0.032, 0.015), eye_color, Vector3(side * 0.075, -0.012, 0.176), Vector3.ZERO, 12, 6)
-		# Kính tròn gọng nâu mảnh và gọng đeo tới tai.
-		_add(_head, _torus(0.042, 0.06), glasses_color, Vector3(side * 0.075, -0.012, 0.178),
-				Vector3(PI / 2.0, 0.0, 0.0))
-		_add(_head, _capsule(0.008, 0.14), glasses_color, Vector3(side * 0.192, -0.005, 0.10),
-				Vector3(PI / 2.0, 0.0, 0.0))
-	_add(_head, _capsule(0.008, 0.035), glasses_color, Vector3(0.0, -0.005, 0.185),
-			Vector3(0.0, 0.0, PI / 2.0))
+		_blob(_head, Vector3(0.03, 0.075, 0.045), hair_color, Vector3(side * 0.178, 0.0, 0.06), Vector3.ZERO, 12, 6)
+		# Mắt: tròng trắng, tròng đen nâu, đồng tử, chấm sáng.
+		var ex := side * 0.075
+		_blob(_head, Vector3(0.036, 0.038, 0.016), eye_white_color, Vector3(ex, -0.012, 0.171), Vector3.ZERO, 14, 8)
+		_blob(_head, Vector3(0.023, 0.027, 0.012), iris_color, Vector3(ex, -0.012, 0.181), Vector3.ZERO, 14, 8)
+		_blob(_head, Vector3(0.012, 0.015, 0.01), eye_color, Vector3(ex, -0.012, 0.187), Vector3.ZERO, 12, 6)
+		_blob(_head, Vector3(0.007, 0.007, 0.006), eye_white_color, Vector3(ex + 0.008, -0.003, 0.192), Vector3.ZERO, 8, 4)
+		# Kính tròn gọng đậm và gọng đeo tới tai.
+		_add(_head, _torus(0.043, 0.071), glasses_color, Vector3(ex, -0.012, 0.192), Vector3(PI / 2.0, 0.0, 0.0))
+		_add_tube(_head, PackedVector3Array([Vector3(side * 0.13, -0.012, 0.19), Vector3(side * 0.17, -0.01, 0.12),
+				Vector3(side * 0.196, -0.005, 0.03)]), 0.007, glasses_color)
+		# Lông mày hơi vòng cung, má hồng.
+		_add_tube(_head, PackedVector3Array([_head_point(side * 0.04, 0.066, 0.004), _head_point(side * 0.078, 0.082, 0.004),
+				_head_point(side * 0.114, 0.066, 0.004)]), 0.0075, hair_color)
+		_blob(_head, Vector3(0.034, 0.02, 0.01), blush_color, _head_point(side * 0.125, -0.07, 0.0),
+				Vector3(0.0, side * 0.7, 0.0), 12, 6)
+	# Sống mũi kính, mũi, miệng cười.
+	_add_tube(_head, PackedVector3Array([Vector3(-0.025, 0.0, 0.196), Vector3(0.0, 0.013, 0.202), Vector3(0.025, 0.0, 0.196)]),
+			0.008, glasses_color)
+	_blob(_head, Vector3(0.03, 0.028, 0.03), skin_color * 0.97, _head_point(0.0, -0.05, 0.0), Vector3.ZERO, 12, 6)
+	var smile := PackedVector3Array()
+	for i in 9:
+		var x := -0.055 + 0.0138 * float(i)
+		var t := x / 0.055
+		smile.push_back(_head_point(x, -0.078 - 0.024 * (1.0 - t * t), 0.004))
+	_add_tube(_head, smile, 0.0065, mouth_color)
 
-	# Mũ newsboy: chỏm tròn dẹt, lưỡi trai ngắn bo tròn cúi nhẹ, núm nhỏ trên đỉnh.
+	# Mũ newsboy: chỏm tròn dẹt, lưỡi trai ngắn bo tròn cúi nhẹ, núm nhỏ trên đỉnh, sáu đường may từ núm xuống vành.
 	_blob(_head, Vector3(0.222, 0.125, 0.232), cap_color, Vector3(0.0, 0.125, -0.005), Vector3.ZERO, 28, 14)
 	_blob(_head, Vector3(0.11, 0.022, 0.085), cap_dark_color, Vector3(0.0, 0.062, 0.205), Vector3(0.12, 0.0, 0.0), 20, 8)
 	_blob(_head, Vector3(0.024, 0.024, 0.024), cap_dark_color, Vector3(0.0, 0.25, 0.0), Vector3.ZERO, 12, 6)
+	var center := Vector3(0.0, 0.125, -0.005)
+	var rad := Vector3(0.222, 0.125, 0.232) * 1.006
+	for k in 6:
+		var phi := TAU * (float(k) + 0.5) / 6.0
+		var seam := PackedVector3Array()
+		for i in 9:
+			var theta := 1.95 * float(i) / 8.0
+			seam.push_back(center + Vector3(rad.x * sin(theta) * cos(phi), rad.y * cos(theta), rad.z * sin(theta) * sin(phi)))
+		_add_tube(_head, seam, 0.0032, cap_dark_color)
 
 
 ## Kính lúp cầm ở tay phải, chỉ hiện khi khám xét.
@@ -694,9 +767,9 @@ func _garment_mesh(y_top: float, y_bottom: float, gap_a: float, y_a: float, gap_
 
 ## Dải phẳng bám theo mặt áo, đi từ `top` tới `bottom` (toạ độ x, y trên áo), ở cả mặt trước lẫn mặt sau.
 ## Nửa bề rộng nội suy từ w_top tới w_bottom; taper > 0 thì thu nhỏ dần ở đầu `top` trong khoảng đó
-## (tính theo tỉ lệ chiều dài). `lift` là độ nổi lên khỏi mặt áo.
+## (tính theo tỉ lệ chiều dài). `lift` là độ nổi lên khỏi mặt áo. both_faces = false thì chỉ làm mặt trước (+Z).
 func _surface_strip(top: Vector2, bottom: Vector2, w_top: float, w_bottom: float, taper: float,
-		lift: float) -> ArrayMesh:
+		lift: float, both_faces := true) -> ArrayMesh:
 	var dir := (bottom - top).normalized()
 	var side := Vector2(dir.y, -dir.x)
 	var steps := 28
@@ -705,7 +778,8 @@ func _surface_strip(top: Vector2, bottom: Vector2, w_top: float, w_bottom: float
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
-	for face: float in [1.0, -1.0]:
+	var faces: Array = [1.0, -1.0] if both_faces else [1.0]
+	for face: float in faces:
 		var base := verts.size()
 		for i in steps + 1:
 			var t := float(i) / float(steps)
@@ -754,6 +828,57 @@ func _cloth_material(color: Color) -> StandardMaterial3D:
 func _add_strip(parent: Node3D, mesh: ArrayMesh, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
+	mi.set_surface_override_material(0, _cloth_material(color))
+	parent.add_child(mi)
+	return mi
+
+
+## Nửa bề dày theo z của mặt đầu (elip 0,2 x 0,205 x 0,195) tại (x, y), trong hệ toạ độ đầu.
+func _head_z(x: float, y: float) -> float:
+	return 0.195 * sqrt(maxf(1.0 - pow(x / 0.2, 2.0) - pow(y / 0.205, 2.0), 0.0))
+
+
+## Điểm trên mặt đầu tại (x, y), nổi lên `lift` theo trục z (dùng cho lông mày, miệng, má).
+func _head_point(x: float, y: float, lift: float) -> Vector3:
+	return Vector3(x, y, _head_z(x, y) + lift)
+
+
+## Ống tròn mảnh đi dọc một đường gấp khúc (đường may, lông mày, miệng, gọng kính), pháp tuyến mượt.
+func _tube_mesh(points: PackedVector3Array, radius: float, sides := 6) -> ArrayMesh:
+	var n := points.size()
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for i in n:
+		var tangent := (points[mini(i + 1, n - 1)] - points[maxi(i - 1, 0)]).normalized()
+		var ref := Vector3.UP if absf(tangent.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+		var nrm := tangent.cross(ref).normalized()
+		var bin := tangent.cross(nrm).normalized()
+		for j in sides:
+			var a := TAU * float(j) / float(sides)
+			var dir := nrm * cos(a) + bin * sin(a)
+			verts.push_back(points[i] + dir * radius)
+			norms.push_back(dir)
+	for i in n - 1:
+		for j in sides:
+			var a := i * sides + j
+			var b := i * sides + (j + 1) % sides
+			var c := a + sides
+			var d := b + sides
+			idx.append_array(PackedInt32Array([a, b, c, b, d, c]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _add_tube(parent: Node3D, points: PackedVector3Array, radius: float, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _tube_mesh(points, radius)
 	mi.set_surface_override_material(0, _cloth_material(color))
 	parent.add_child(mi)
 	return mi
