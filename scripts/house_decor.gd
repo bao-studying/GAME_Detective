@@ -1,7 +1,8 @@
 class_name HouseDecor
 extends Node3D
 ## Môi trường nhà phố Việt Nam cho khu vực điều tra: sàn, tường, đồ nội thất, đèn điểm.
-## Dựng bằng mesh gốc Godot (nhẵn mịn, không viền, cùng bảng màu ấm với đồ vật), không dùng asset ngoài.
+## Dựng bằng mesh gốc Godot (nhẵn mịn, không viền, cùng bảng màu ấm với đồ vật) cùng vài texture tự vẽ
+## trong art/textures/ (sinh bởi tools/make_textures.py), không dùng asset ngoài.
 ## Đặt làm node con của CrimeArea. Mặt phẳng: 3 phòng xếp theo trục X (Phòng khách x=-12,
 ## Nhà bếp x=0, Sân sau x=12), mỗi phòng 12 x 18; cửa thông ở z từ -1.5 đến 1.5 trên mỗi vách.
 ## Camera nhìn từ phía +X/+Z nên đồ phía gần camera giữ thấp (<= 1.1 m), đồ cao đặt phía xa.
@@ -27,6 +28,13 @@ const ROOM_D := 18.0
 @export_group("Ánh sáng")
 @export var lamp_energy := 2.2
 @export var lamp_range := 10.0
+@export var moon_color := Color(0.62, 0.74, 1.0)
+
+const TEX_DIR := "res://art/textures/"
+const WALL_TALL := 2.6    # tường Bắc và Tây cao; các tường còn lại thấp để nhìn xuyên vào trong
+const WALL_LOW := 1.0
+const HALF_W := 18.5      # nửa chiều ngang tính cả bề dày tường ngoài
+const HALF_D := 9.5
 
 const DOOR_X := 6.0
 const DOOR_HALF_GAP := 1.5
@@ -34,6 +42,8 @@ const DOOR_OPEN_ANGLE := deg_to_rad(85.0)
 const DOOR_SPEED := 7.0
 
 var _mat_cache: Dictionary = {}
+var _tex_mat_cache: Dictionary = {}
+var _contact_tex: Texture2D
 var _door_leaves: Array[Node3D] = []   # [cánh phía -Z, cánh phía +Z]
 var _door_angle := 0.0                 # góc mở hiện tại (có dấu: + là đẩy về phía sân)
 var _player: Node3D
@@ -45,12 +55,14 @@ var _lamp_tweens: Dictionary = {}
 func _ready() -> void:
 	_style_floors()
 	_style_walls()
+	_build_windows()
 	_build_living_room()
 	_build_kitchen()
 	_build_garden()
 	_build_garden_door()
 	_build_entrance()
 	_build_switches()
+	_build_crime_scene()
 
 
 func _process(delta: float) -> void:
@@ -63,37 +75,54 @@ func _style_floors() -> void:
 	var floors := get_node_or_null("../Floors")
 	if floors == null:
 		return
-	# Phòng khách: sàn gỗ ván dọc.
-	var planks := _texture([
-		[Color(0.50, 0.32, 0.18), Color(0.45, 0.28, 0.16), Color(0.53, 0.35, 0.20), Color(0.47, 0.30, 0.17),
-		Color(0.51, 0.33, 0.19), Color(0.44, 0.27, 0.15), Color(0.54, 0.36, 0.21), Color(0.48, 0.31, 0.18)]])
-	_set_floor(floors, "Floor1", planks, Vector2(1.5, 1.0))
-	# Nhà bếp: gạch men ô caro kem và xanh ngọc.
-	var tile_a := Color(0.62, 0.56, 0.45)
-	var tile_b := Color(0.22, 0.40, 0.41)
-	var tiles := _texture([[tile_a, tile_b], [tile_b, tile_a]])
-	_set_floor(floors, "Floor2", tiles, Vector2(4.0, 6.0))
-	# Sân sau: nền xi măng lẫn mảng cỏ.
-	var g1 := Color(0.27, 0.42, 0.27)
-	var g2 := Color(0.24, 0.38, 0.25)
-	var c1 := Color(0.46, 0.45, 0.42)
-	var yard := _texture([[g1, g2, c1, g1], [g2, g1, g2, g2], [c1, g2, g1, c1], [g1, c1, g2, g1]])
-	_set_floor(floors, "Floor3", yard, Vector2(3.0, 4.5))
+	# Mỗi tấm sàn rộng 12 x 18 m; số lần lặp = kích thước / số mét một ô texture phủ.
+	_set_floor(floors, "Floor1", "floor_wood", Vector2(6.0, 9.0))   # ván gỗ dọc, ô 2 m
+	_set_floor(floors, "Floor2", "floor_tile", Vector2(6.0, 9.0))   # gạch men caro, ô 2 m (mỗi viên 1 m)
+	_set_floor(floors, "Floor3", "floor_yard", Vector2(4.0, 6.0), Color(0.5, 0.56, 0.6))   # sân bê tông rêu, ô 3 m, tối hơn trong nhà
+	# Đế nhà: khối móng tối dưới sàn, để mô hình có độ dày thay vì lơ lửng giữa nền đen.
+	_box(self, Vector3(0, -0.34, 0), Vector3(HALF_W * 2.0 + 0.4, 0.64, HALF_D * 2.0 + 0.4), Color(0.17, 0.15, 0.15))
+	_box(self, Vector3(0, -0.66, 0), Vector3(HALF_W * 2.0 + 0.9, 0.04, HALF_D * 2.0 + 0.9), Color(0.07, 0.07, 0.09))
 
 
-func _set_floor(floors: Node, node_name: String, tex: Texture2D, uv_scale: Vector2) -> void:
+func _set_floor(floors: Node, node_name: String, tex_name: String, uv_scale: Vector2, tint := Color.WHITE) -> void:
 	var mi := floors.get_node_or_null(node_name) as MeshInstance3D
 	if mi == null:
 		return
+	mi.set_surface_override_material(0, _textured_material(tex_name, uv_scale, tint))
+
+
+## Vật liệu có texture lát. `tint` nhân với màu texture để dùng lại một ảnh cho nhiều phòng.
+func _textured_material(tex_name: String, uv_scale: Vector2, tint := Color.WHITE) -> StandardMaterial3D:
+	var key := "%s|%s|%s" % [tex_name, uv_scale, tint.to_html(false)]
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = tex
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.albedo_texture = load(TEX_DIR + tex_name + ".png") as Texture2D
+	mat.albedo_color = tint
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mat.uv1_scale = Vector3(uv_scale.x, uv_scale.y, 1.0)
 	mat.roughness = 1.0
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	mi.set_surface_override_material(0, mat)
+	_tex_mat_cache[key] = mat
+	return mat
 
 
+## Mặt tường phẳng có texture (quad một mặt). `pos` là tâm; `facing` là hướng pháp tuyến nhìn vào phòng:
+## 0 = +Z, 90 = +X (xoay quanh Y). `size_m` là kích thước thật (m); texture lặp mỗi `tile_m` mét.
+func _wall_skin(parent: Node3D, pos: Vector3, size_m: Vector2, facing: float, tex_name: String,
+		tile_m: float, tint := Color.WHITE) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = size_m
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.position = pos
+	mi.rotation_degrees.y = facing
+	mi.set_surface_override_material(0, _textured_material(tex_name, size_m / tile_m, tint))
+	parent.add_child(mi)
+	return mi
+
+
+## Texture nhỏ vẽ từ bảng màu (dùng cho nền hiên nhà).
 func _texture(rows: Array) -> ImageTexture:
 	var h := rows.size()
 	var w: int = rows[0].size()
@@ -112,17 +141,81 @@ func _style_walls() -> void:
 	for tall in ["OuterNorth", "OuterWest"]:
 		var mesh := walls.get_node_or_null("%s/Mesh" % tall) as MeshInstance3D
 		if mesh != null:
-			mesh.scale = Vector3(1, 2.6, 1)
-			mesh.position.y = 1.3
-	# Phào chân tường và khung cửa.
-	for room_x in [-12.0, 0.0, 12.0]:
-		_box(self, Vector3(room_x, 0.1, -ROOM_D / 2.0 + 0.3), Vector3(ROOM_W, 0.2, 0.1), trim_color)
+			mesh.scale = Vector3(1, WALL_TALL, 1)
+			mesh.position.y = WALL_TALL / 2.0
+	var w := Node3D.new()
+	w.name = "WallDetail"
+	add_child(w)
+	_build_inner_walls(w)
+	_build_outer_walls(w)
+	_build_wall_caps(w)
+	# Khung cửa thông giữa các phòng.
 	for x in [-6.0, 6.0]:
 		for z in [-1.5, 1.5]:
 			_box(self, Vector3(x, 0.8, z), Vector3(0.7, 1.6, 0.7), wood_dark_color)
-	# Ngưỡng cửa: dải gỗ sáng trên sàn.
-	for x in [-6.0, 6.0]:
+		# Ngưỡng cửa: dải gỗ sáng trên sàn.
 		_box(self, Vector3(x, 0.01, 0.0), Vector3(0.7, 0.02, 3.0), wood_color)
+
+
+## Mặt trong hai tường cao (Bắc, Tây): mỗi phòng một kiểu ốp, kèm phào chân và phào đỉnh.
+func _build_inner_walls(w: Node3D) -> void:
+	var z_in := -ROOM_D / 2.0 + 0.01       # mặt trong tường Bắc (z = -9)
+	var x_in := -18.0 + 0.01               # mặt trong tường Tây (x = -18)
+	var rail := cream_color.darkened(0.25)
+	# Phòng khách: giấy dán tường sọc, ốp ván gỗ tối phía dưới, đường gờ giữa.
+	_wall_skin(w, Vector3(-12, WALL_TALL / 2.0, z_in), Vector2(12, WALL_TALL), 0, "wall_paper", 1.0)
+	_wall_skin(w, Vector3(-12, 0.5, z_in + 0.012), Vector2(12, 1.0), 0, "wall_wood", 1.0)
+	_wall_skin(w, Vector3(x_in, WALL_TALL / 2.0, 0), Vector2(18, WALL_TALL), 90, "wall_paper", 1.0)
+	_wall_skin(w, Vector3(x_in + 0.012, 0.5, 0), Vector2(18, 1.0), 90, "wall_wood", 1.0)
+	_box(w, Vector3(-12, 1.03, z_in + 0.04), Vector3(12, 0.07, 0.08), rail)
+	_box(w, Vector3(x_in + 0.04, 1.03, 0), Vector3(0.08, 0.07, 18), rail)
+	# Nhà bếp: vữa ố vàng phía trên, gạch ốp xanh ngọc cao 1.3 m, gờ kem.
+	_wall_skin(w, Vector3(0, WALL_TALL / 2.0, z_in), Vector2(12, WALL_TALL), 0, "wall_plaster", 2.0, Color(0.98, 0.90, 0.66))
+	_wall_skin(w, Vector3(0, 0.65, z_in + 0.012), Vector2(12, 1.3), 0, "wall_tile", 1.0)
+	_box(w, Vector3(0, 1.33, z_in + 0.04), Vector3(12, 0.07, 0.08), rail.lightened(0.2))
+	# Sân sau: tường rào vữa xám loang, chân tường rêu.
+	_wall_skin(w, Vector3(12, WALL_TALL / 2.0, z_in), Vector2(12, WALL_TALL), 0, "wall_plaster", 2.0, Color(0.42, 0.44, 0.42))
+	_wall_skin(w, Vector3(12, 0.3, z_in + 0.012), Vector2(12, 0.6), 0, "wall_plaster", 2.0, Color(0.34, 0.46, 0.30))
+	# Phào chân tường: sát mặt tường (trước đây cách tường 0.25 m).
+	for room_x in [-12.0, 0.0, 12.0]:
+		_box(w, Vector3(room_x, 0.09, z_in + 0.045), Vector3(ROOM_W, 0.18, 0.09), trim_color)
+	_box(w, Vector3(x_in + 0.045, 0.09, 0), Vector3(0.09, 0.18, ROOM_D), trim_color)
+	# Phào đỉnh.
+	_box(w, Vector3(-12, WALL_TALL - 0.06, z_in + 0.05), Vector3(12, 0.12, 0.1), trim_color)
+	_box(w, Vector3(x_in + 0.05, WALL_TALL - 0.06, 0), Vector3(0.1, 0.12, 18), trim_color)
+	_box(w, Vector3(0, WALL_TALL - 0.06, z_in + 0.05), Vector3(12, 0.12, 0.1), trim_color)
+
+
+## Mặt ngoài hai tường thấp (Nam, Đông) và mặt đông của hai vách ngăn: những mặt camera nhìn thấy.
+func _build_outer_walls(w: Node3D) -> void:
+	var stucco := Color(0.66, 0.58, 0.48)
+	var z_out := HALF_D + 0.01
+	var x_out := HALF_W + 0.01
+	# Tường nam có lối vào chính ở x = -13.5 .. -10.5, nên chia làm hai đoạn.
+	for seg in [[-18.5, -13.5], [-10.5, 18.5]]:
+		var cx: float = (seg[0] + seg[1]) / 2.0
+		var len: float = seg[1] - seg[0]
+		_wall_skin(w, Vector3(cx, WALL_LOW / 2.0, z_out), Vector2(len, WALL_LOW), 0, "wall_plaster", 2.0, stucco)
+		_wall_skin(w, Vector3(cx, 0.13, z_out + 0.012), Vector2(len, 0.26), 0, "wall_plaster", 2.0, Color(0.30, 0.27, 0.25))
+	_wall_skin(w, Vector3(x_out, WALL_LOW / 2.0, 0), Vector2(HALF_D * 2.0, WALL_LOW), 90, "wall_plaster", 2.0, stucco)
+	_wall_skin(w, Vector3(x_out + 0.012, 0.13, 0), Vector2(HALF_D * 2.0, 0.26), 90, "wall_plaster", 2.0, Color(0.30, 0.27, 0.25))
+	# Vách ngăn: phía bếp ốp gạch xanh, phía sân vữa xám.
+	for z_mid in [-5.25, 5.25]:
+		_wall_skin(w, Vector3(-6.0 + 0.26, WALL_LOW / 2.0, z_mid), Vector2(7.5, WALL_LOW), 90, "wall_tile", 1.0)
+		_wall_skin(w, Vector3(6.0 + 0.26, WALL_LOW / 2.0, z_mid), Vector2(7.5, WALL_LOW), 90, "wall_plaster", 2.0, Color(0.42, 0.44, 0.42))
+
+
+## Mũ tường: dải tối trên đỉnh mọi bức tường, cho mô hình nét viền gọn như một diorama.
+func _build_wall_caps(w: Node3D) -> void:
+	var cap := Color(0.36, 0.26, 0.21)
+	_box(w, Vector3(0, WALL_TALL + 0.04, -9.25), Vector3(HALF_W * 2.0 + 0.1, 0.08, 0.66), cap)
+	_box(w, Vector3(-18.25, WALL_TALL + 0.04, 0), Vector3(0.66, 0.08, HALF_D * 2.0 + 0.1), cap)
+	_box(w, Vector3(-16.0, WALL_LOW + 0.04, 9.25), Vector3(5.1, 0.08, 0.66), cap)
+	_box(w, Vector3(4.0, WALL_LOW + 0.04, 9.25), Vector3(29.1, 0.08, 0.66), cap)
+	_box(w, Vector3(18.25, WALL_LOW + 0.04, 0), Vector3(0.66, 0.08, HALF_D * 2.0 + 0.1), cap)
+	for x in [-6.0, 6.0]:
+		for z in [-5.25, 5.25]:
+			_box(w, Vector3(x, WALL_LOW + 0.04, z), Vector3(0.66, 0.08, 7.5), cap)
 
 
 # --- Phòng khách (x = -12) ----------------------------------------------------------
@@ -243,6 +336,8 @@ func _build_kitchen() -> void:
 	(shade.mesh as CylinderMesh).top_radius = 0.1
 	var pl := _light(r, Vector3(tx, 1.8, tz), lamp_color, lamp_energy, lamp_range)
 	_register_lamp(&"kitchen", pl, shade)
+	# Vầng sáng ấm đổ bóng thật của bàn và ghế xuống sàn gạch: điểm nhấn của phòng bếp.
+	_register_lamp(&"kitchen", _spot(r, Vector3(tx, 2.05, tz), lamp_color, 2.2, 9.0, 58.0, true), null)
 	# Bồn rửa trên quầy phía nam (quầy gỗ có sẵn): chậu, vòi, nồi cơm.
 	_box(r, Vector3(-0.6, 0.93, 6.5), Vector3(1.0, 0.05, 0.8), steel_color)
 	_box(r, Vector3(-0.6, 1.2, 6.9), Vector3(0.06, 0.5, 0.06), steel_color)
@@ -254,8 +349,9 @@ func _build_kitchen() -> void:
 	_plant(r, Vector3(5.0, 0, -6.0), 0.5)
 
 
-func _stool(parent: Node3D, pos: Vector3) -> void:
-	parent.add_child(_shadow_at(pos, Vector2(0.55, 0.55)))
+func _stool(parent: Node3D, pos: Vector3, shadow := true) -> void:
+	if shadow:
+		parent.add_child(_shadow_at(pos, Vector2(0.55, 0.55)))
 	_cylinder(parent, pos + Vector3(0, 0.25, 0), 0.22, 0.5, Color(0.80, 0.30, 0.25))
 	_cylinder(parent, pos + Vector3(0, 0.52, 0), 0.26, 0.05, Color(0.90, 0.38, 0.30))
 
@@ -268,7 +364,7 @@ func _build_garden() -> void:
 	add_child(r)
 	# Lối đá lát từ cửa bếp ra giữa sân.
 	for i in 5:
-		_cylinder(r, Vector3(7.0 + i * 1.3, 0.02, 0.0), 0.5, 0.04, Color(0.62, 0.60, 0.56))
+		_cylinder(r, Vector3(7.0 + i * 1.3, 0.02, 0.0), 0.5, 0.04, Color(0.40, 0.39, 0.36))
 	# Cây chuối và cây ổi ở góc phía xa; hàng chậu dọc tường bắc.
 	_tree(r, Vector3(8.0, 0, -7.6), true)
 	_tree(r, Vector3(14.8, 0, -8.0), false)
@@ -287,6 +383,9 @@ func _build_garden() -> void:
 	_cylinder(r, Vector3(8.2, 1.02, 6.6), 0.5, 0.06, wood_dark_color.lightened(0.2))
 	_stool(r, Vector3(9.4, 0, 3.4))
 	_post_lamp(r, Vector3(8.6, 0, -3.2), &"garden")
+	# Sân ngoài trời tối hẳn: đèn âm (trừ sáng) phủ cả sân, chỉ còn vầng sáng ấm quanh đèn trụ.
+	var night := _light(r, Vector3(13.0, 3.0, 0.0), Color.WHITE, 0.7, 12.0)
+	night.light_negative = true
 	# Bụi cỏ rải rác.
 	for p in [Vector2(10, 7.5), Vector2(16.5, 6.0), Vector2(15.5, 2.2), Vector2(17.0, -4.0), Vector2(10.0, -5.8)]:
 		_blob(r, Vector3(p.x, 0.2, p.y), Vector3(0.5, 0.25, 0.5), leaf_color.darkened(0.1))
@@ -310,6 +409,7 @@ func _tree(parent: Node3D, pos: Vector3, banana: bool) -> void:
 
 
 func _pot(parent: Node3D, pos: Vector3) -> void:
+	_contact_shadow(parent, pos, Vector2(0.9, 0.9), 0.45)
 	_cylinder(parent, pos + Vector3(0, 0.22, 0), 0.26, 0.44, fabric_color.darkened(0.1), true)
 	_blob(parent, pos + Vector3(0, 0.6, 0), Vector3(0.38, 0.3, 0.38), leaf_color)
 
@@ -372,8 +472,13 @@ func _update_garden_door(delta: float) -> void:
 
 # --- Đèn bật/tắt và công tắc ------------------------------------------------------------
 
-func _register_lamp(room: StringName, light: OmniLight3D, shade: MeshInstance3D) -> void:
+func _register_lamp(room: StringName, light: Light3D, shade: MeshInstance3D) -> void:
 	if room == &"":
+		return
+	if not _lamps.has(room):
+		_lamps[room] = []
+	if shade == null:
+		_lamps[room].append({"light": light, "mat": null, "energy": light.light_energy, "emission": 0.0})
 		return
 	# Mỗi chụp đèn dùng bản sao vật liệu riêng để tắt được độc lập.
 	var mat := (shade.get_surface_override_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -391,11 +496,12 @@ func set_room_lit(room: StringName, lit: bool) -> void:
 	var tw := create_tween().set_parallel(true)
 	_lamp_tweens[room] = tw
 	for lamp in _lamps[room]:
-		var l: OmniLight3D = lamp["light"]
-		var m: StandardMaterial3D = lamp["mat"]
+		var l: Light3D = lamp["light"]
 		tw.tween_property(l, "light_energy", lamp["energy"] if lit else 0.0, 0.25)
-		tw.tween_property(m, "emission_energy_multiplier", lamp["emission"] if lit else 0.0, 0.25)
-		m.albedo_color = lamp_color if lit else lamp_color.darkened(0.55)
+		var m := lamp["mat"] as StandardMaterial3D
+		if m != null:
+			tw.tween_property(m, "emission_energy_multiplier", lamp["emission"] if lit else 0.0, 0.25)
+			m.albedo_color = lamp_color if lit else lamp_color.darkened(0.55)
 
 
 func _build_switches() -> void:
@@ -501,6 +607,127 @@ func _add_floor_solid(parent: Node3D, pos: Vector3, size: Vector3) -> void:
 	parent.add_child(body)
 
 
+# --- Cửa sổ và ánh trăng -------------------------------------------------------------
+
+## Điểm nhấn của căn nhà: ánh trăng lọt qua mành cửa sổ phòng khách, đổ vệt sọc lên sàn gỗ.
+func _build_windows() -> void:
+	var r := Node3D.new()
+	r.name = "Windows"
+	add_child(r)
+	# Phòng khách: cửa sổ lớn kéo nửa mành trên tường Tây.
+	_window(r, Vector3(-17.99, 1.75, 1.0), 90.0, Vector2(2.4, 1.3), true)
+	_moon_stripes(r, Vector3(-17.6, 0.0, 1.0), 2.4)
+	# Ánh sáng lạnh sát cửa sổ để vùng này ngả xanh, đối lập với ánh đèn vàng.
+	_light(r, Vector3(-16.3, 1.9, 1.0), moon_color, 0.8, 6.5)
+	# Nhà bếp: cửa sổ nhỏ trên tường Bắc, giữa bếp và tủ lạnh.
+	_window(r, Vector3(2.7, 1.9, -8.99), 0.0, Vector2(1.0, 0.9), false)
+
+
+## Cửa sổ nhìn ra đêm trăng. `facing` là hướng xoay quanh Y (0: hướng +Z, 90: hướng +X); gốc ở tâm khung.
+func _window(parent: Node3D, pos: Vector3, facing: float, size: Vector2, blinds: bool) -> void:
+	var win := Node3D.new()
+	win.name = "Window"
+	win.position = pos
+	win.rotation_degrees.y = facing
+	parent.add_child(win)
+	var frame := wood_dark_color.darkened(0.25)
+	var t := 0.1
+	_box(win, Vector3(0, 0, 0.01), Vector3(size.x, size.y, 0.02), moon_color.darkened(0.2), false, 1.1)
+	_box(win, Vector3(0, size.y / 2.0 + t / 2.0, 0.05), Vector3(size.x + t * 2.0, t, 0.1), frame)
+	_box(win, Vector3(0, -size.y / 2.0 - t / 2.0, 0.05), Vector3(size.x + t * 2.0, t, 0.1), frame)
+	_box(win, Vector3(-size.x / 2.0 - t / 2.0, 0, 0.05), Vector3(t, size.y, 0.1), frame)
+	_box(win, Vector3(size.x / 2.0 + t / 2.0, 0, 0.05), Vector3(t, size.y, 0.1), frame)
+	_box(win, Vector3(0, 0, 0.05), Vector3(0.05, size.y, 0.06), frame)
+	_box(win, Vector3(0, 0, 0.05), Vector3(size.x, 0.05, 0.06), frame)
+	_box(win, Vector3(0, -size.y / 2.0 - t - 0.03, 0.13), Vector3(size.x + 0.5, 0.06, 0.28), cream_color.darkened(0.35))
+	if blinds:
+		# Mành cuốn kéo xuống nửa cửa: các nan ngang mỏng, thanh nặng ở dưới cùng.
+		var drop := size.y * 0.55
+		var top := size.y / 2.0
+		var n := int(drop / 0.09)
+		for i in n:
+			_box(win, Vector3(0, top - 0.05 - i * 0.09, 0.1), Vector3(size.x - 0.04, 0.05, 0.025), cream_color.darkened(0.12))
+		_box(win, Vector3(0, top - drop - 0.02, 0.1), Vector3(size.x - 0.02, 0.06, 0.04), wood_dark_color)
+		_box(win, Vector3(0, top + 0.03, 0.1), Vector3(size.x + 0.1, 0.08, 0.08), wood_dark_color)
+		_cylinder(win, Vector3(size.x / 2.0 - 0.15, top - drop / 2.0 - 0.3, 0.12), 0.008, drop + 0.6, cream_color.darkened(0.3))
+
+
+## Vệt trăng lọt qua nan mành xuống sàn: các dải sáng xanh nhạt, càng xa cửa càng mờ.
+## `origin` là điểm sát tường ngay trước cửa sổ; dải trải về +X.
+func _moon_stripes(parent: Node3D, origin: Vector3, width: float) -> void:
+	for i in 5:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_color = Color(moon_color, 0.42 - i * 0.07)
+		mat.disable_receive_shadows = true
+		var m := BoxMesh.new()
+		m.size = Vector3(0.3, 0.01, width)
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.position = origin + Vector3(i * 0.66, 0.022, 0.0)
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+
+
+# --- Dấu vết hiện trường -----------------------------------------------------------
+
+## Vài chi tiết kể chuyện nhẹ nhàng, không có va chạm (không cản đường đi): ghế đổ, giấy tờ vương vãi,
+## tách trà đổ, và cọc đánh số vật chứng đặt cạnh các manh mối.
+func _build_crime_scene() -> void:
+	var r := Node3D.new()
+	r.name = "CrimeScene"
+	add_child(r)
+	# Ghế đẩu đổ ngang cạnh bàn trà.
+	var stool := Node3D.new()
+	stool.position = Vector3(-9.7, 0.23, 4.6)
+	stool.rotation_degrees = Vector3(8.0, 25.0, 84.0)
+	r.add_child(stool)
+	_stool(stool, Vector3(0, -0.26, 0), false)
+	_contact_shadow(r, Vector3(-9.7, 0.0, 4.6), Vector2(1.3, 0.8), 0.4)
+	# Giấy tờ vương vãi trên sàn trước bàn lớn.
+	var paper := Color(0.93, 0.90, 0.80)
+	for p in [[-13.4, -3.1, 20.0], [-12.7, -3.55, -35.0], [-13.9, -3.7, 72.0], [-12.2, -2.95, 8.0]]:
+		var sheet := _box(r, Vector3(p[0], 0.02, p[1]), Vector3(0.34, 0.012, 0.24), paper)
+		sheet.rotation_degrees.y = p[2]
+	var ink := _box(r, Vector3(-12.7, 0.03, -3.55), Vector3(0.22, 0.004, 0.02), Color(0.2, 0.2, 0.25))
+	ink.rotation_degrees.y = -35.0
+	# Tách trà đổ và vệt nước trà.
+	var stain := _blob(r, Vector3(-10.1, 0.016, -2.1), Vector3(0.42, 0.006, 0.28), Color(0.24, 0.13, 0.07))
+	stain.rotation_degrees.y = 30.0
+	var cup := _cylinder(r, Vector3(-10.6, 0.1, -1.9), 0.1, 0.17, Color(0.92, 0.9, 0.84), false, 0.0, Vector3(0, 0, PI / 2.0))
+	cup.rotation_degrees.y = 20.0
+	# Cọc đánh số vật chứng cạnh hai manh mối đầu tiên.
+	_evidence_marker(r, Vector3(10.0, 0.0, -2.9), "1")
+	_evidence_marker(r, Vector3(-0.8, 0.0, -4.3), "2")
+
+
+## Cọc vật chứng màu vàng hình chữ A kèm số nổi (luôn xoay mặt về phía camera).
+func _evidence_marker(parent: Node3D, pos: Vector3, label: String) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation_degrees.y = 45.0
+	parent.add_child(root)
+	_contact_shadow(root, Vector3.ZERO, Vector2(0.7, 0.7), 0.4)
+	var m := PrismMesh.new()
+	m.size = Vector3(0.5, 0.62, 0.28)
+	var mi := _mesh_node(root, m, Color(0.98, 0.78, 0.12), Vector3(0, 0.31, 0), 0.25)
+	mi.name = "Tent"
+	var l := Label3D.new()
+	l.text = label
+	l.font = load("res://art/fonts/BlackOpsOne-Regular.ttf") as Font
+	l.font_size = 64
+	l.pixel_size = 0.0065
+	l.outline_size = 14
+	l.modulate = Color(1.0, 0.95, 0.75)
+	l.outline_modulate = Color(0.12, 0.08, 0.05)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.position = Vector3(0, 0.98, 0)
+	root.add_child(l)
+
+
 # --- Hàm hỗ trợ dựng mesh -------------------------------------------------------------------
 
 func _light(parent: Node3D, pos: Vector3, color: Color, energy: float, light_range: float) -> OmniLight3D:
@@ -514,12 +741,67 @@ func _light(parent: Node3D, pos: Vector3, color: Color, energy: float, light_ran
 	return l
 
 
+## Đèn rọi chiếu thẳng xuống. Chỉ bật bóng đổ cho vài đèn then chốt (bóng đổ tốn máy trên điện thoại).
+func _spot(parent: Node3D, pos: Vector3, color: Color, energy: float, light_range: float, angle_deg: float,
+		shadow := false) -> SpotLight3D:
+	var l := SpotLight3D.new()
+	l.position = pos
+	l.rotation_degrees.x = -90.0
+	l.light_color = color
+	l.light_energy = energy
+	l.spot_range = light_range
+	l.spot_angle = angle_deg
+	l.spot_attenuation = 0.8
+	l.shadow_enabled = shadow
+	l.shadow_bias = 0.06
+	l.shadow_blur = 1.6
+	parent.add_child(l)
+	return l
+
+
+## Vệt tối mềm dưới chân đồ vật để chúng "chạm đất" (thay cho SSAO, vốn không có ở renderer Compatibility).
+## `pos` chỉ dùng x, z (đặt ở y = 0.012); parent phải nằm ở độ cao sàn.
+func _contact_shadow(parent: Node3D, pos: Vector3, size_xz: Vector2, strength := 0.55) -> void:
+	if _contact_tex == null:
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		grad.colors = PackedColorArray([Color(0, 0, 0, 1.0), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0.0)])
+		var gt := GradientTexture2D.new()
+		gt.gradient = grad
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 64
+		gt.height = 64
+		_contact_tex = gt
+	var key := "contact|%s" % strength
+	var mat: StandardMaterial3D = _mat_cache.get(key)
+	if mat == null:
+		mat = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_texture = _contact_tex
+		mat.albedo_color = Color(0.02, 0.02, 0.05, strength)
+		mat.disable_receive_shadows = true
+		_mat_cache[key] = mat
+	var pm := PlaneMesh.new()
+	pm.size = size_xz
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	mi.position = Vector3(pos.x, 0.012, pos.z)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
 func _box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, solid := false, emission := 0.0) -> MeshInstance3D:
 	var m := BoxMesh.new()
 	m.size = size
 	var mi := _mesh_node(parent, m, color, pos, emission)
 	if solid:
 		_add_solid(parent, pos, size)
+		if pos.y - size.y / 2.0 < 0.12:
+			_contact_shadow(parent, pos, Vector2(size.x, size.z) + Vector2(0.7, 0.7))
 	return mi
 
 
@@ -535,6 +817,8 @@ func _cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, color
 	mi.rotation = rot
 	if solid:
 		_add_solid(parent, pos, Vector3(radius * 2.0, height, radius * 2.0))
+		if pos.y - height / 2.0 < 0.12:
+			_contact_shadow(parent, pos, Vector2(radius * 2.0 + 0.7, radius * 2.0 + 0.7))
 	return mi
 
 

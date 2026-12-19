@@ -1,6 +1,6 @@
 class_name ClueDatabase
 extends RefCounted
-## Đọc data/clues.json: mỗi manh mối có id, name, description, area.
+## Đọc data/clues.json: mỗi manh mối có id, name, description, area và no (số cọc vật chứng, khớp với cọc trong cảnh).
 ## Nạp bằng load() (không dùng FileAccess) để file JSON vẫn có mặt trong bản xuất web.
 
 const PATH := "res://data/clues.json"

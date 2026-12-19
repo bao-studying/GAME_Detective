@@ -1,0 +1,19 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/dialogic/Modules/DefaultLayoutParts/Layer_VN_Choices/vn_choice_layer.tscn" id="1_base"]
+
+[node name="VN_ChoiceLayer" instance=ExtResource("1_base")]
+font_use_global = false
+font_custom = "res://art/fonts/Lora-Bold.ttf"
+font_size_use_global = false
+font_size_custom = 34
+text_color_use_global = false
+text_custom_color = Color(1, 0.95, 0.8, 1)
+text_color_pressed = Color(1, 0.95, 0.8, 1)
+text_color_hovered = Color(1, 0.88, 0.5, 1)
+text_color_focused = Color(1, 0.88, 0.5, 1)
+boxes_stylebox_normal = "res://art/ui/dialogue/choice_normal.tres"
+boxes_stylebox_hovered = "res://art/ui/dialogue/choice_hover.tres"
+boxes_stylebox_pressed = "res://art/ui/dialogue/choice_hover.tres"
+boxes_stylebox_focused = "res://art/ui/dialogue/choice_hover.tres"
+boxes_v_separation = 12

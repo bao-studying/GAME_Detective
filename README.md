@@ -48,3 +48,9 @@ Vào tab **Actions** → chọn lần chạy mới nhất → tải artifact `we
 ## Giấy phép asset
 
 - Font **Black Ops One** (James Grieshaber, Eben Sorkin), giấy phép SIL OFL 1.1: xem `art/fonts/OFL-BlackOpsOne.txt`.
+
+## Tạo lại texture và giấy sổ tay
+
+Texture môi trường (`art/textures/`) và giấy sổ manh mối (`art/ui/`) do script tự vẽ, không dùng asset ngoài:
+`python3 tools/make_textures.py` và `python3 tools/make_ui_art.py` (cần `numpy`, `Pillow`).
+Font Lora Bold, Patrick Hand, Xanh Mono và Black Ops One đều theo giấy phép OFL (xem `art/fonts/OFL-*.txt`).
