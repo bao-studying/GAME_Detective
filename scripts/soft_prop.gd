@@ -89,6 +89,7 @@ func _build_flashlight() -> void:
 
 func _build_crate() -> void:
 	var s := 0.9
+	add_child(BlobShadow.make(Vector2(s + 0.1, s + 0.1)))
 	var body_h := s - 0.08
 	_add(self, _box(Vector3(s, body_h, s)), wood_color, Vector3(0, body_h / 2.0, 0))
 	# Lòng hộp tối lộ ra khi mở nắp (nằm sát dưới nắp nên khi đóng không thấy).
@@ -118,6 +119,7 @@ func _build_cabinet() -> void:
 	var w := 0.9
 	var d := 0.7
 	var h := 1.5
+	add_child(BlobShadow.make(Vector2(w + 0.1, d + 0.1)))
 	_add(self, _box(Vector3(w, h, d)), cabinet_color, Vector3(0, h / 2.0, 0))
 	_add(self, _box(Vector3(w + 0.1, 0.07, d + 0.1)), wood_dark_color, Vector3(0, h + 0.035, 0))
 	_add(self, _box(Vector3(w - 0.08, 0.1, d - 0.08)), cabinet_dark_color, Vector3(0, 0.05, 0))

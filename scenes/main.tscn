@@ -15,8 +15,8 @@
 background_mode = 1
 background_color = Color(0.07, 0.095, 0.13, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.62, 0.66, 0.85, 1)
-ambient_light_energy = 0.5
+ambient_light_color = Color(0.7, 0.72, 0.88, 1)
+ambient_light_energy = 0.85
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -27,12 +27,13 @@ environment = SubResource("Environment_main")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-55, 30, 0)
 light_color = Color(0.8, 0.85, 1, 1)
-light_energy = 0.6
+light_energy = 0.85
 
 [node name="CrimeArea" parent="." instance=ExtResource("7_area")]
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
-position = Vector3(-12, 0.05, 0)
+position = Vector3(-12, 0.05, 11.6)
+rotation_degrees = Vector3(0, 180, 0)
 
 [node name="CluePropTest" parent="." instance=ExtResource("4_clue")]
 position = Vector3(11, 0, -4)
