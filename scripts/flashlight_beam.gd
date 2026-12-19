@@ -16,6 +16,7 @@ var _player: Player
 var _spot: SpotLight3D
 var _held: Node3D
 var _cone: MeshInstance3D
+var _dust: CPUParticles3D
 
 
 func _ready() -> void:
@@ -23,6 +24,7 @@ func _ready() -> void:
 	_player = get_parent() as Player
 	_spot = get_parent().get_node_or_null("Flashlight") as SpotLight3D
 	_build_cone()
+	_build_dust()
 	visible = false
 
 
@@ -31,6 +33,8 @@ func _process(_delta: float) -> void:
 		_held = get_parent().find_child("FlashlightHeld", true, false) as Node3D
 	var show_beam := _player != null and _player.flashlight_on and _held != null and _held.visible
 	visible = show_beam
+	if _dust != null:
+		_dust.emitting = show_beam
 	if not show_beam or _spot == null:
 		return
 	var forward := -_spot.global_transform.basis.z.normalized()
@@ -79,3 +83,39 @@ void fragment() {
 	_cone.rotation = Vector3(deg_to_rad(90.0), 0.0, 0.0)
 	_cone.position = Vector3(0.0, 0.0, -beam_length * 0.5)
 	add_child(_cone)
+
+
+## Hạt bụi nhỏ lơ lửng trong tia sáng. Hạt ở lại trong không gian thế giới nên khi tia quét qua sẽ lấp lánh.
+func _build_dust() -> void:
+	_dust = CPUParticles3D.new()
+	_dust.amount = 40
+	_dust.lifetime = 2.6
+	_dust.local_coords = false
+	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_dust.emission_box_extents = Vector3(0.7, 0.4, beam_length * 0.45)
+	_dust.position = Vector3(0.0, 0.0, -beam_length * 0.5)
+	_dust.direction = Vector3(0.0, 1.0, 0.0)
+	_dust.spread = 180.0
+	_dust.gravity = Vector3.ZERO
+	_dust.initial_velocity_min = 0.03
+	_dust.initial_velocity_max = 0.12
+	_dust.scale_amount_min = 0.7
+	_dust.scale_amount_max = 1.4
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
+	fade.colors = PackedColorArray([Color(1, 0.95, 0.7, 0.0), Color(1, 0.95, 0.7, 0.9),
+			Color(1, 0.95, 0.7, 0.9), Color(1, 0.95, 0.7, 0.0)])
+	_dust.color_ramp = fade
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.04, 0.04)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(1, 1, 1, 1)
+	quad.material = mat
+	_dust.mesh = quad
+	_dust.emitting = false
+	add_child(_dust)

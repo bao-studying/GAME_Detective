@@ -32,7 +32,8 @@ light_energy = 0.85
 [node name="CrimeArea" parent="." instance=ExtResource("7_area")]
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
-position = Vector3(-12, 0.05, 0)
+position = Vector3(-12, 0.05, 11.6)
+rotation_degrees = Vector3(0, 180, 0)
 
 [node name="CluePropTest" parent="." instance=ExtResource("4_clue")]
 position = Vector3(11, 0, -4)

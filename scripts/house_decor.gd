@@ -37,6 +37,9 @@ var _mat_cache: Dictionary = {}
 var _door_leaves: Array[Node3D] = []   # [cánh phía -Z, cánh phía +Z]
 var _door_angle := 0.0                 # góc mở hiện tại (có dấu: + là đẩy về phía sân)
 var _player: Node3D
+## Đèn theo phòng: room -> [{light, mat, energy, emission}]. Công tắc bật/tắt cả nhóm.
+var _lamps: Dictionary = {}
+var _lamp_tweens: Dictionary = {}
 
 
 func _ready() -> void:
@@ -46,6 +49,8 @@ func _ready() -> void:
 	_build_kitchen()
 	_build_garden()
 	_build_garden_door()
+	_build_entrance()
+	_build_switches()
 
 
 func _process(delta: float) -> void:
@@ -131,7 +136,7 @@ func _build_living_room() -> void:
 	_box(r, Vector3(cx, 0.015, 0.5), Vector3(5.0, 0.03, 3.4), rug_color)
 	_box(r, Vector3(cx, 0.03, 0.5), Vector3(4.4, 0.02, 2.8), rug_color.lightened(0.12))
 	# Sofa dựa tường nam (thấp, không che tầm nhìn).
-	_sofa(r, Vector3(cx, 0, 7.7))
+	_sofa(r, Vector3(-8.1, 0, 7.7))
 	# Bàn thờ sát tường tây: tủ gỗ đỏ, bát hương, đèn đỏ.
 	_altar(r, Vector3(-17.3, 0, -3.0))
 	# Tủ tivi và tivi ở tường bắc.
@@ -143,9 +148,9 @@ func _build_living_room() -> void:
 	_box(r, Vector3(-11.0, 1.9, -8.97), Vector3(1.2, 0.9, 0.06), wood_dark_color)
 	_box(r, Vector3(-11.0, 1.9, -8.93), Vector3(1.0, 0.7, 0.03), teal_color.lightened(0.1))
 	# Đèn cây góc tây-nam kèm đèn sáng ấm.
-	_floor_lamp(r, Vector3(-16.8, 0, 5.2))
+	_floor_lamp(r, Vector3(-16.8, 0, 5.2), &"living")
 	# Chậu cây, quạt đứng.
-	_plant(r, Vector3(-17.0, 0, 8.0), 0.9)
+	_plant(r, Vector3(-17.2, 0, 6.4), 0.9)
 	_plant(r, Vector3(-6.9, 0, -8.2), 1.0)
 	_fan(r, Vector3(-7.2, 0, 4.2))
 	# Kệ giày nhỏ cạnh cửa sang bếp.
@@ -186,15 +191,18 @@ func _clock(parent: Node3D, pos: Vector3) -> void:
 	_box(c, Vector3(0.07, 0.05, 0), Vector3(0.14, 0.01, 0.03), trim_color)
 
 
-func _floor_lamp(parent: Node3D, pos: Vector3) -> void:
+func _floor_lamp(parent: Node3D, pos: Vector3, room: StringName = &"") -> void:
+	parent.add_child(_shadow_at(pos, Vector2(0.7, 0.7)))
 	_cylinder(parent, pos + Vector3(0, 0.04, 0), 0.25, 0.08, wood_dark_color)
 	_cylinder(parent, pos + Vector3(0, 0.8, 0), 0.03, 1.6, wood_dark_color)
 	var shade := _cylinder(parent, pos + Vector3(0, 1.7, 0), 0.3, 0.4, lamp_color, false, 1.6)
 	(shade.mesh as CylinderMesh).top_radius = 0.2
-	_light(parent, pos + Vector3(0, 1.8, 0), lamp_color, lamp_energy, lamp_range)
+	var l := _light(parent, pos + Vector3(0, 1.8, 0), lamp_color, lamp_energy, lamp_range)
+	_register_lamp(room, l, shade)
 
 
 func _fan(parent: Node3D, pos: Vector3) -> void:
+	parent.add_child(_shadow_at(pos, Vector2(0.7, 0.7)))
 	_cylinder(parent, pos + Vector3(0, 0.03, 0), 0.3, 0.06, steel_color.darkened(0.2))
 	_cylinder(parent, pos + Vector3(0, 0.6, 0), 0.04, 1.2, steel_color)
 	var head := _cylinder(parent, pos + Vector3(0, 1.25, 0), 0.38, 0.1, steel_color, false, 0.0, Vector3(PI / 2.0, 0, 0))
@@ -233,7 +241,8 @@ func _build_kitchen() -> void:
 	_cylinder(r, Vector3(tx, 2.7, tz), 0.015, 1.2, trim_color)
 	var shade := _cylinder(r, Vector3(tx, 2.0, tz), 0.32, 0.25, lamp_color, false, 1.6)
 	(shade.mesh as CylinderMesh).top_radius = 0.1
-	_light(r, Vector3(tx, 1.8, tz), lamp_color, lamp_energy, lamp_range)
+	var pl := _light(r, Vector3(tx, 1.8, tz), lamp_color, lamp_energy, lamp_range)
+	_register_lamp(&"kitchen", pl, shade)
 	# Bồn rửa trên quầy phía nam (quầy gỗ có sẵn): chậu, vòi, nồi cơm.
 	_box(r, Vector3(-0.6, 0.93, 6.5), Vector3(1.0, 0.05, 0.8), steel_color)
 	_box(r, Vector3(-0.6, 1.2, 6.9), Vector3(0.06, 0.5, 0.06), steel_color)
@@ -246,6 +255,7 @@ func _build_kitchen() -> void:
 
 
 func _stool(parent: Node3D, pos: Vector3) -> void:
+	parent.add_child(_shadow_at(pos, Vector2(0.55, 0.55)))
 	_cylinder(parent, pos + Vector3(0, 0.25, 0), 0.22, 0.5, Color(0.80, 0.30, 0.25))
 	_cylinder(parent, pos + Vector3(0, 0.52, 0), 0.26, 0.05, Color(0.90, 0.38, 0.30))
 
@@ -276,7 +286,7 @@ func _build_garden() -> void:
 	_cylinder(r, Vector3(8.2, 0.5, 6.6), 0.55, 1.0, wood_dark_color.darkened(0.1), true)
 	_cylinder(r, Vector3(8.2, 1.02, 6.6), 0.5, 0.06, wood_dark_color.lightened(0.2))
 	_stool(r, Vector3(9.4, 0, 3.4))
-	_post_lamp(r, Vector3(8.6, 0, -3.2))
+	_post_lamp(r, Vector3(8.6, 0, -3.2), &"garden")
 	# Bụi cỏ rải rác.
 	for p in [Vector2(10, 7.5), Vector2(16.5, 6.0), Vector2(15.5, 2.2), Vector2(17.0, -4.0), Vector2(10.0, -5.8)]:
 		_blob(r, Vector3(p.x, 0.2, p.y), Vector3(0.5, 0.25, 0.5), leaf_color.darkened(0.1))
@@ -284,6 +294,7 @@ func _build_garden() -> void:
 
 
 func _tree(parent: Node3D, pos: Vector3, banana: bool) -> void:
+	parent.add_child(_shadow_at(pos, Vector2(1.6, 1.6)))
 	if banana:
 		_cylinder(parent, pos + Vector3(0, 1.0, 0), 0.18, 2.0, Color(0.42, 0.52, 0.28))
 		for i in 6:
@@ -304,15 +315,18 @@ func _pot(parent: Node3D, pos: Vector3) -> void:
 
 
 func _plant(parent: Node3D, pos: Vector3, scale_factor: float) -> void:
+	parent.add_child(_shadow_at(pos, Vector2(0.7, 0.7) * scale_factor))
 	_cylinder(parent, pos + Vector3(0, 0.25 * scale_factor, 0), 0.28 * scale_factor, 0.5 * scale_factor, fabric_color.darkened(0.15))
 	_blob(parent, pos + Vector3(0, 0.85 * scale_factor, 0), Vector3(0.5, 0.45, 0.5) * scale_factor, leaf_color)
 	_blob(parent, pos + Vector3(0.18, 1.1 * scale_factor, 0.1), Vector3(0.3, 0.3, 0.3) * scale_factor, leaf_color.lightened(0.12))
 
 
-func _post_lamp(parent: Node3D, pos: Vector3) -> void:
+func _post_lamp(parent: Node3D, pos: Vector3, room: StringName = &"") -> void:
+	parent.add_child(_shadow_at(pos, Vector2(0.5, 0.5)))
 	_cylinder(parent, pos + Vector3(0, 1.1, 0), 0.06, 2.2, trim_color)
-	_blob(parent, pos + Vector3(0, 2.25, 0), Vector3(0.22, 0.26, 0.22), lamp_color, false, 1.8)
-	_light(parent, pos + Vector3(0, 2.2, 0), lamp_color, lamp_energy, lamp_range)
+	var bulb := _blob(parent, pos + Vector3(0, 2.25, 0), Vector3(0.22, 0.26, 0.22), lamp_color, false, 1.8)
+	var l := _light(parent, pos + Vector3(0, 2.2, 0), lamp_color, lamp_energy, lamp_range)
+	_register_lamp(room, l, bulb)
 
 
 # --- Cửa hai cánh ra sân sau ---------------------------------------------------------
@@ -354,6 +368,137 @@ func _update_garden_door(delta: float) -> void:
 	# Cánh -Z trải về +Z: xoay +θ hất về +X. Cánh +Z trải về -Z: xoay -θ hất về +X.
 	_door_leaves[0].rotation.y = _door_angle
 	_door_leaves[1].rotation.y = -_door_angle
+
+
+# --- Đèn bật/tắt và công tắc ------------------------------------------------------------
+
+func _register_lamp(room: StringName, light: OmniLight3D, shade: MeshInstance3D) -> void:
+	if room == &"":
+		return
+	# Mỗi chụp đèn dùng bản sao vật liệu riêng để tắt được độc lập.
+	var mat := (shade.get_surface_override_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+	shade.set_surface_override_material(0, mat)
+	if not _lamps.has(room):
+		_lamps[room] = []
+	_lamps[room].append({"light": light, "mat": mat, "energy": light.light_energy, "emission": mat.emission_energy_multiplier})
+
+
+func set_room_lit(room: StringName, lit: bool) -> void:
+	if not _lamps.has(room):
+		return
+	if _lamp_tweens.has(room) and (_lamp_tweens[room] as Tween).is_valid():
+		(_lamp_tweens[room] as Tween).kill()
+	var tw := create_tween().set_parallel(true)
+	_lamp_tweens[room] = tw
+	for lamp in _lamps[room]:
+		var l: OmniLight3D = lamp["light"]
+		var m: StandardMaterial3D = lamp["mat"]
+		tw.tween_property(l, "light_energy", lamp["energy"] if lit else 0.0, 0.25)
+		tw.tween_property(m, "emission_energy_multiplier", lamp["emission"] if lit else 0.0, 0.25)
+		m.albedo_color = lamp_color if lit else lamp_color.darkened(0.55)
+
+
+func _build_switches() -> void:
+	var holder := Node3D.new()
+	holder.name = "Switches"
+	add_child(holder)
+	# Gắn trên tường bắc (phía xa camera, luôn nhìn thấy).
+	for entry in [[&"living", Vector3(-15.6, 1.25, -8.95)], [&"kitchen", Vector3(2.8, 1.25, -8.95)], [&"garden", Vector3(12.8, 1.25, -8.95)]]:
+		var sw := LightSwitch.new()
+		sw.room = entry[0]
+		sw.position = entry[1]
+		sw.toggled.connect(func(r: StringName, on: bool) -> void: set_room_lit(r, on))
+		holder.add_child(sw)
+
+
+func _shadow_at(pos: Vector3, footprint: Vector2) -> MeshInstance3D:
+	var sh := BlobShadow.make(footprint)
+	sh.position = Vector3(pos.x, 0.045, pos.z)
+	return sh
+
+
+# --- Cửa chính và hiên nhà (phía nam phòng khách) ----------------------------------------
+
+func _build_entrance() -> void:
+	var r := Node3D.new()
+	r.name = "Entrance"
+	add_child(r)
+	var door_x := -12.0
+	# Khung cửa, ngưỡng cửa và cửa gỗ hai cánh trên tường nam.
+	for x in [door_x - 1.5, door_x + 1.5]:
+		_box(r, Vector3(x, 0.8, 9.25), Vector3(0.7, 1.6, 0.7), wood_dark_color)
+	_box(r, Vector3(door_x, 0.02, 9.25), Vector3(3.0, 0.04, 0.6), wood_color)
+	_add_floor_solid(r, Vector3(door_x, -0.5, 9.25), Vector3(3.0, 1.0, 0.6))
+	var door := SwingDoor.new()
+	door.position = Vector3(door_x, 0, 9.25)
+	r.add_child(door)
+	# Thảm chùi chân trong và ngoài cửa, tủ giày và dép bên trong.
+	_box(r, Vector3(door_x, 0.03, 8.2), Vector3(2.2, 0.04, 1.0), Color(0.25, 0.16, 0.12))
+	_box(r, Vector3(door_x, 0.03, 10.2), Vector3(2.2, 0.04, 1.0), Color(0.30, 0.20, 0.14))
+	_box(r, Vector3(door_x, 0.05, 10.2), Vector3(1.6, 0.02, 0.6), Color(0.55, 0.20, 0.18))
+	_box(r, Vector3(-16.0, 0.45, 8.6), Vector3(1.9, 0.9, 0.5), wood_dark_color, true)
+	_box(r, Vector3(-16.0, 0.93, 8.6), Vector3(2.0, 0.05, 0.6), wood_color)
+	for x in [-16.5, -15.9]:
+		_blob(r, Vector3(x, 0.99, 8.55), Vector3(0.12, 0.05, 0.22), teal_color.lightened(0.1))
+	# Hiên nhà: nền xi măng, tường thấp hai bên, cổng sắt ở phía nam.
+	var porch_mi := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(12.5, 4.7)
+	porch_mi.mesh = plane
+	porch_mi.position = Vector3(-12.0, 0.0, 11.85)
+	var pm := StandardMaterial3D.new()
+	pm.albedo_texture = _texture([[Color(0.42, 0.42, 0.44), Color(0.38, 0.38, 0.41)], [Color(0.38, 0.38, 0.41), Color(0.42, 0.42, 0.44)]])
+	pm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	pm.uv1_scale = Vector3(6.0, 2.4, 1.0)
+	pm.roughness = 1.0
+	pm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	porch_mi.set_surface_override_material(0, pm)
+	r.add_child(porch_mi)
+	_add_floor_solid(r, Vector3(-12.0, -0.5, 11.85), Vector3(12.5, 1.0, 4.7))
+	for x in [-18.15, -5.85]:
+		_box(r, Vector3(x, 0.4, 11.85), Vector3(0.2, 0.8, 4.7), wall_color, true)
+		_box(r, Vector3(x, 0.8, 11.85), Vector3(0.3, 0.08, 4.8), trim_color)
+	# Cổng sắt: hai trụ, thanh ngang và các song đứng.
+	for x in [-18.15, -5.85]:
+		_box(r, Vector3(x, 0.8, 14.15), Vector3(0.45, 1.6, 0.45), wall_color.darkened(0.1))
+	_box(r, Vector3(-12.0, 0.5, 14.2), Vector3(11.7, 1.0, 0.2), steel_color.darkened(0.55), true, 0.0)
+	_box(r, Vector3(-12.0, 1.05, 14.15), Vector3(11.7, 0.07, 0.07), steel_color.darkened(0.45))
+	_box(r, Vector3(-12.0, 0.2, 14.15), Vector3(11.7, 0.07, 0.07), steel_color.darkened(0.45))
+	for i in 24:
+		_box(r, Vector3(-17.7 + i * 0.5, 0.62, 14.15), Vector3(0.05, 0.85, 0.05), steel_color.darkened(0.45))
+	# Xe máy dựng bên phải hiên, đèn hiên phía trái.
+	_motorbike(r, Vector3(-8.3, 0, 12.1))
+	_post_lamp(r, Vector3(-17.2, 0, 13.2))
+
+
+func _motorbike(parent: Node3D, pos: Vector3) -> void:
+	var m := Node3D.new()
+	m.position = pos
+	parent.add_child(m)
+	var tire := Color(0.12, 0.12, 0.14)
+	var paint := Color(0.78, 0.22, 0.20)
+	for z in [-0.7, 0.7]:
+		_cylinder(m, Vector3(0, 0.34, z), 0.34, 0.14, tire, false, 0.0, Vector3(0, 0, PI / 2.0))
+		_cylinder(m, Vector3(0, 0.34, z), 0.14, 0.17, steel_color, false, 0.0, Vector3(0, 0, PI / 2.0))
+	_blob(m, Vector3(0, 0.62, -0.15), Vector3(0.28, 0.24, 0.6), paint)
+	_box(m, Vector3(0, 0.86, -0.3), Vector3(0.34, 0.12, 0.7), Color(0.12, 0.12, 0.14))
+	_box(m, Vector3(0, 0.62, 0.55), Vector3(0.07, 0.7, 0.07), steel_color)
+	_box(m, Vector3(0, 1.0, 0.62), Vector3(0.75, 0.06, 0.06), steel_color)
+	_blob(m, Vector3(0, 0.98, 0.78), Vector3(0.12, 0.1, 0.08), lamp_color, false, 1.6)
+	_box(m, Vector3(0, 0.55, -0.85), Vector3(0.3, 0.06, 0.4), paint.darkened(0.2))
+	_add_solid(m, Vector3(0, 0.5, 0), Vector3(0.6, 1.0, 2.0))
+
+
+func _add_floor_solid(parent: Node3D, pos: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.input_ray_pickable = false
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	parent.add_child(body)
 
 
 # --- Hàm hỗ trợ dựng mesh -------------------------------------------------------------------
@@ -442,3 +587,7 @@ func _add_solid(parent: Node3D, pos: Vector3, size: Vector3) -> void:
 	shape.shape = box
 	body.add_child(shape)
 	parent.add_child(body)
+	if size.y > 0.3:
+		var sh := BlobShadow.make(Vector2(size.x, size.z))
+		sh.position = Vector3(pos.x, 0.045, pos.z)
+		parent.add_child(sh)
