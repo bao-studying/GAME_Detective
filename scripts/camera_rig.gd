@@ -6,7 +6,11 @@ extends Node3D
 
 @export var target: Node3D
 @export var follow_speed: float = 8.0
-@export var pov_mode: bool = true
+enum Mode { FIRST, THIRD, ISO }
+@export var mode: Mode = Mode.FIRST
+@export var eye_height: float = 1.5
+var pov_mode: bool:
+	get: return mode != Mode.ISO
 @export var pov_offset: Vector3 = Vector3(0.55, 2.5, 4.2)
 @export var pov_pitch_deg: float = -17.0
 @export var pov_fov: float = 68.0
@@ -17,6 +21,7 @@ extends Node3D
 var _yaw: float = 0.0
 var _looking := false
 var _yaw_init := false
+var _pitch := 0.0
 var _cam: Camera3D
 var _iso_transform: Transform3D
 
@@ -30,20 +35,33 @@ func _ready() -> void:
 
 
 func toggle_mode() -> void:
-	pov_mode = not pov_mode
-	if pov_mode and target != null:
-		# Quay camera ra sau lưng nhân vật khi vào POV.
+	mode = ((mode as int + 1) % 3) as Mode
+	if mode != Mode.ISO and target != null:
 		_yaw = target.rotation.y + PI
 	_apply_mode()
+
+
+func _set_model_hidden(hidden: bool) -> void:
+	if target == null:
+		return
+	for n in target.find_children("*", "VisualInstance3D", true, false):
+		if str(n.get_path()).contains("FlashlightBeam"):
+			continue
+		(n as VisualInstance3D).layers = 2 if hidden else 1
 
 
 func _apply_mode() -> void:
 	if _cam == null:
 		return
+	var p := target as Player
+	if p != null:
+		p.lock_facing = mode == Mode.FIRST
+	_set_model_hidden(mode == Mode.FIRST)
+	_cam.cull_mask = 0xFFFFD if mode == Mode.FIRST else 0xFFFFF
 	if pov_mode:
 		_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 		_cam.fov = pov_fov
-		_cam.near = 0.1
+		_cam.near = 0.05
 		_cam.far = 60.0
 	else:
 		rotation = Vector3(0, deg_to_rad(45.0), 0)
@@ -62,6 +80,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_looking = event.pressed
 	elif event is InputEventMouseMotion and _looking:
 		_yaw -= event.relative.x * look_sensitivity
+		_pitch = clampf(_pitch - event.relative.y * look_sensitivity, -1.0, 1.0)
 	elif event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.5:
 		_yaw -= event.relative.x * look_sensitivity
 
@@ -73,6 +92,7 @@ func _process(delta: float) -> void:
 	if not _yaw_init:
 		_yaw_init = true
 		_yaw = target.rotation.y + PI
+		_apply_mode()
 	if not pov_mode:
 		var weight := 1.0 - exp(-follow_speed * delta)
 		global_position = global_position.lerp(tpos, weight)
@@ -83,6 +103,13 @@ func _process(delta: float) -> void:
 		_yaw -= key_turn_speed * delta
 	global_position = tpos
 	rotation = Vector3(0, _yaw, 0)
+	if mode == Mode.FIRST:
+		var pl := target as Player
+		if pl != null:
+			pl.lock_yaw = _yaw + PI
+		_cam.global_position = tpos + Vector3(0, eye_height, 0)
+		_cam.global_rotation = Vector3(_pitch, _yaw, 0)
+		return
 	var pivot := tpos + Vector3(0, 1.5, 0)
 	var desired := global_transform * pov_offset
 	# Tránh xuyên tường: bắn tia từ đầu nhân vật tới camera, gặp vật cản thì kéo camera lại gần.

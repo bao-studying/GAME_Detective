@@ -9,6 +9,9 @@ extends CharacterBody3D
 @export var turn_speed: float = 12.0
 @export var gravity: float = 20.0
 @export var camera_rig: Node3D
+## Góc nhìn người thứ nhất: nhân vật luôn quay mặt theo hướng camera.
+var lock_facing := false
+var lock_yaw := 0.0
 
 ## Đèn pin: chỉ bật được sau khi nhặt. Góc chiếu và tầm xa dùng chung với LightReveal.
 const FLASHLIGHT_RANGE := 7.0
@@ -102,5 +105,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 	move_and_slide()
 
-	if move_dir.length() > 0.1:
+	if lock_facing:
+		rotation.y = lock_yaw
+	elif move_dir.length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(move_dir.x, move_dir.z), turn_speed * delta)
