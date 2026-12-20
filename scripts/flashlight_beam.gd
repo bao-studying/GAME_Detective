@@ -47,7 +47,7 @@ func _build_cone() -> void:
 	mesh.top_radius = 0.04
 	mesh.bottom_radius = tan(half_angle) * beam_length * 0.9
 	mesh.height = beam_length
-	mesh.radial_segments = 24
+	mesh.radial_segments = 12
 	mesh.rings = 1
 	mesh.cap_top = false
 	mesh.cap_bottom = false
@@ -88,8 +88,8 @@ void fragment() {
 ## Hạt bụi nhỏ lơ lửng trong tia sáng. Hạt ở lại trong không gian thế giới nên khi tia quét qua sẽ lấp lánh.
 func _build_dust() -> void:
 	_dust = CPUParticles3D.new()
-	_dust.amount = 40
-	_dust.lifetime = 2.6
+	_dust.amount = 8
+	_dust.lifetime = 2.2
 	_dust.local_coords = false
 	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	_dust.emission_box_extents = Vector3(0.7, 0.4, beam_length * 0.45)

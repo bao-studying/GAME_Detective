@@ -34,6 +34,8 @@ func _ready() -> void:
 	var s := SphereMesh.new()
 	s.radius = 0.035
 	s.height = 0.07
+	s.radial_segments = 8
+	s.rings = 4
 	dot.mesh = s
 	dot.position = Vector3(0, 0.19, 0.035)
 	dot.material_override = _dot_mat
