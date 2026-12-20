@@ -42,12 +42,21 @@ func toggle_mode() -> void:
 
 
 func _set_model_hidden(hidden: bool) -> void:
+	# Góc nhìn thứ nhất: tắt hẳn các mesh thân người (~200 draw call + đổ bóng), chỉ giữ đèn pin cầm tay.
 	if target == null:
 		return
-	for n in target.find_children("*", "VisualInstance3D", true, false):
-		if str(n.get_path()).contains("FlashlightBeam"):
+	for n in target.find_children("*", "MeshInstance3D", true, false):
+		var path := str(n.get_path())
+		if path.contains("FlashlightBeam") or path.contains("FlashlightHeld"):
 			continue
-		(n as VisualInstance3D).layers = 2 if hidden else 1
+		var mi := n as MeshInstance3D
+		if hidden:
+			if not mi.has_meta("fp_prev"):
+				mi.set_meta("fp_prev", mi.visible)
+			mi.visible = false
+		elif mi.has_meta("fp_prev"):
+			mi.visible = mi.get_meta("fp_prev")
+			mi.remove_meta("fp_prev")
 
 
 func _apply_mode() -> void:
@@ -57,7 +66,6 @@ func _apply_mode() -> void:
 	if p != null:
 		p.lock_facing = mode == Mode.FIRST
 	_set_model_hidden(mode == Mode.FIRST)
-	_cam.cull_mask = 0xFFFFD if mode == Mode.FIRST else 0xFFFFF
 	if pov_mode:
 		_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 		_cam.fov = pov_fov
