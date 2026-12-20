@@ -16,6 +16,9 @@ var tools: Array[String] = []
 var current_area: String = ""
 
 const OFFICE_SCENE := "res://scenes/locations/detective_office.tscn"
+## Hiện trường tối ở mức 70% so với trước: nâng ánh sáng môi trường từ 0,42 lên 0,6 (tối = 1 - sáng: 0,58 -> ~0,40).
+const OFFICE_AMBIENT := 0.42
+const SCENE_AMBIENT := 0.6
 const OFFICE_START := Vector3(-0.4, 0.05, 3.2)
 
 var cases_screen: CasesScreen
@@ -158,6 +161,8 @@ func _change_location(scene_path: String, start: Vector3, yaw_deg: float, messag
 		exit_point.size = Vector3(3.4, 1.2, 1.2)
 		exit_point.position = Vector3(start.x, 0.6, start.z + 1.9)
 		_location.add_child(exit_point)
+	var env := ($WorldEnvironment as WorldEnvironment).environment
+	env.ambient_light_energy = SCENE_AMBIENT if add_exit else OFFICE_AMBIENT
 	await get_tree().process_frame
 	await get_tree().process_frame
 	player.global_position = start
