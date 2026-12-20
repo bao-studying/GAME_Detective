@@ -15,11 +15,13 @@ var pov_mode: bool:
 @export var pov_pitch_deg: float = -17.0
 @export var pov_fov: float = 68.0
 @export var look_sensitivity: float = 0.006
+@export var touch_sensitivity: float = 0.0035
 @export var key_turn_speed: float = 2.2
 
 
 var _yaw: float = 0.0
 var _looking := false
+var _look_finger := -1
 var _yaw_init := false
 var _pitch := 0.0
 var _cam: Camera3D
@@ -89,8 +91,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _looking:
 		_yaw -= event.relative.x * look_sensitivity
 		_pitch = clampf(_pitch - event.relative.y * look_sensitivity, -1.0, 1.0)
-	elif event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.5:
-		_yaw -= event.relative.x * look_sensitivity
+	elif event is InputEventScreenTouch:
+		# Chỉ một ngón ở nửa phải màn hình điều khiển góc nhìn; ngón joystick (bên trái) không bao giờ xoay camera.
+		var half := get_viewport().get_visible_rect().size.x * 0.5
+		if event.pressed:
+			if _look_finger == -1 and event.position.x > half:
+				_look_finger = event.index
+		elif event.index == _look_finger:
+			_look_finger = -1
+	elif event is InputEventScreenDrag and event.index == _look_finger:
+		_yaw -= event.relative.x * touch_sensitivity
+		_pitch = clampf(_pitch - event.relative.y * touch_sensitivity, -1.0, 1.0)
 
 
 func _process(delta: float) -> void:
