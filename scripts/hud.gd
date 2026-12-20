@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal notebook_pressed
 signal flashlight_pressed
+signal bag_pressed
 
 @onready var joystick: VirtualJoystick = $UIRoot/Joystick
 @onready var message_label: Label = $UIRoot/MessageLabel
@@ -12,6 +13,7 @@ signal flashlight_pressed
 
 var _tween: Tween
 var _hint_label: Label
+var _bag_button: Button
 
 
 func _ready() -> void:
@@ -19,6 +21,7 @@ func _ready() -> void:
 	joystick.visible = DisplayServer.is_touchscreen_available()
 	notebook_button.pressed.connect(notebook_pressed.emit)
 	flashlight_button.pressed.connect(flashlight_pressed.emit)
+	_build_bag_button()
 	_hint_label = Label.new()
 	_hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint_label.offset_left = -360
@@ -33,6 +36,30 @@ func _ready() -> void:
 	_hint_label.add_theme_constant_override("outline_size", 10)
 	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$UIRoot.add_child(_hint_label)
+
+
+## Nút túi đeo chéo (góc phải, dưới nút Sổ tay), kèm số món đang mang.
+func _build_bag_button() -> void:
+	_bag_button = Button.new()
+	_bag_button.name = "BagButton"
+	_bag_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_bag_button.offset_left = -184
+	_bag_button.offset_right = -16
+	_bag_button.offset_top = 92
+	_bag_button.offset_bottom = 156
+	_bag_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_bag_button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_bag_button.pressed.connect(bag_pressed.emit)
+	var icon := SatchelIcon.new()
+	icon.position = Vector2(10, 6)
+	icon.size = Vector2(52, 52)
+	_bag_button.add_child(icon)
+	$UIRoot.add_child(_bag_button)
+	set_bag_count(0, Inventory.CAPACITY)
+
+
+func set_bag_count(n: int, capacity: int) -> void:
+	_bag_button.text = "Túi %d/%d" % [n, capacity]
 
 
 ## Gợi ý phím gần vật có thể nhặt/tương tác ("" để ẩn).

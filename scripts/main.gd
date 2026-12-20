@@ -22,6 +22,9 @@ const SCENE_AMBIENT := 0.6
 const OFFICE_START := Vector3(-0.4, 0.05, 3.2)
 
 var cases_screen: CasesScreen
+var inventory_screen: InventoryScreen
+## Túi đeo chéo: tối đa Inventory.CAPACITY món (đèn pin + vật chứng đã thu thập).
+var bag := Inventory.new()
 var _location: Node
 var _traveling := false
 var _fade: ColorRect
@@ -55,6 +58,14 @@ func _ready() -> void:
 	add_child(cases_screen)
 	cases_screen.closed.connect(_on_cases_closed)
 	cases_screen.travel_requested.connect(_on_travel_requested)
+	inventory_screen = InventoryScreen.new()
+	inventory_screen.name = "InventoryScreen"
+	add_child(inventory_screen)
+	inventory_screen.setup(bag)
+	inventory_screen.closed.connect(_on_cases_closed)
+	inventory_screen.drop_requested.connect(_on_drop_requested)
+	bag.changed.connect(func() -> void: hud.set_bag_count(bag.count(), Inventory.CAPACITY))
+	hud.bag_pressed.connect(_toggle_bag)
 	var fade_layer := CanvasLayer.new()
 	fade_layer.layer = 60
 	add_child(fade_layer)
@@ -83,6 +94,10 @@ func _ready() -> void:
 	var saved := SaveManager.load_game()
 	for clue_id in saved.get("found_clues", []):
 		found_clues.append(str(clue_id))
+	var bag_ids: Array = saved.get("bag_clues", found_clues)
+	for clue_id in bag_ids:
+		if not bag.is_full() and str(clue_id) in found_clues:
+			bag.add(_clue_item(str(clue_id)))
 	if not found_clues.is_empty():
 		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % found_clues.size())
 
@@ -196,6 +211,8 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("open_notebook"):
 		_toggle_notebook()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
+		_toggle_bag()
 	elif event.is_action_pressed("pick_up"):
 		var item := _nearest_pick_up()
 		if item != null:
@@ -283,7 +300,7 @@ func _toggle_notebook() -> void:
 	if notebook.visible:
 		notebook.close()
 		return
-	if Dialogic.current_timeline != null or cases_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -315,11 +332,47 @@ func _examine(item: Interactable) -> void:
 		push_warning("Manh mối %s chưa có trong data/clues.json" % id)
 	var clue_name := str(clue.get("name", item.display_name))
 	if id in found_clues:
-		hud.show_message(tr("Đã có trong sổ: %s") % clue_name)
+		# Đã bỏ ra khỏi túi trước đó: nhặt lại vào túi nếu còn chỗ.
+		if not bag.has_item(id) and not bag.is_full():
+			bag.add(_clue_item(id))
+			_save()
+			hud.show_message("Đã bỏ lại vào túi: %s" % clue_name)
+		else:
+			hud.show_message(tr("Đã có trong sổ: %s") % clue_name)
+		return
+	if bag.is_full():
+		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ để thu thập." % [bag.count(), Inventory.CAPACITY])
 		return
 	found_clues.append(id)
-	SaveManager.save_game({"found_clues": found_clues})
-	hud.show_message(tr("Tìm thấy manh mối: %s") % clue_name)
+	bag.add(_clue_item(id))
+	_save()
+	hud.show_message(tr("Tìm thấy manh mối: %s (đã cho vào túi)") % clue_name)
+
+
+func _clue_item(id: String) -> Dictionary:
+	var clue := ClueDatabase.get_clue(id)
+	return {"id": id, "name": str(clue.get("name", id)), "kind": "clue", "desc": str(clue.get("description", "")), "no": int(clue.get("no", 0))}
+
+
+func _save() -> void:
+	SaveManager.save_game({"found_clues": found_clues, "bag_clues": bag.clue_ids()})
+
+
+func _toggle_bag() -> void:
+	if inventory_screen.visible:
+		inventory_screen.close()
+		return
+	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or _traveling:
+		return
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(false)
+	inventory_screen.open()
+
+
+func _on_drop_requested(item_id: String) -> void:
+	bag.remove(item_id)
+	_save()
+	hud.show_message("Đã bỏ khỏi túi. Vẫn còn ghi trong sổ tay; chạm lại vật để nhặt lại.")
 
 
 func _talk(npc: DialogueTrigger) -> void:
@@ -331,6 +384,13 @@ func _talk(npc: DialogueTrigger) -> void:
 
 
 func _pick_up(tool: ToolPickup) -> void:
+	if bag.is_full():
+		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ." % [bag.count(), Inventory.CAPACITY])
+		return
+	var desc := "Công cụ điều tra."
+	if tool.tool_id == &"flashlight":
+		desc = "Đèn pin cầm tay, soi sáng nơi tối và làm lộ dấu vết ẩn. Nhấn R hoặc nút Đèn pin để bật/tắt."
+	bag.add({"id": "tool_%s" % tool.tool_id, "name": tool.display_name, "kind": "tool", "desc": desc, "no": 0})
 	player.play_pick_up(tool.global_position)
 	var id := String(tool.tool_id)
 	if id not in tools:
@@ -356,7 +416,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return notebook.visible or cases_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return notebook.visible or cases_screen.visible or inventory_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:
