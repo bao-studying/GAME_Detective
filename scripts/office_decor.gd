@@ -30,6 +30,7 @@ func _ready() -> void:
 	_build_windows_office()
 	_build_door()
 	_build_desk()
+	_build_computer()
 	_build_seating()
 	_build_board_wall()
 	_build_storage()
@@ -261,6 +262,35 @@ func _build_desk() -> void:
 	_cylinder(d, Vector3(0.08, 0.815, 0.05), 0.07, 0.03, Color(0.30, 0.32, 0.34))             # gạt tàn
 	# Cọc đánh số vật chứng trên mặt bàn.
 	_evidence_marker(d, Vector3(0.35, 0.8, 0.28), "4")
+
+
+## Máy tính trên bàn: màn hình quay về phía ghế (Nam). Dùng (D / chạm) để mở danh sách vụ án đã nhận.
+func _build_computer() -> void:
+	var c := Node3D.new()
+	c.name = "Computer"
+	c.position = DESK_POS + Vector3(0.38, 0.805, -0.22)
+	add_child(c)
+	var case_col := Color(0.66, 0.62, 0.52)
+	_box(c, Vector3(0, 0.02, 0), Vector3(0.26, 0.04, 0.2), case_col.darkened(0.15))
+	_box(c, Vector3(0, 0.1, -0.02), Vector3(0.08, 0.14, 0.06), case_col.darkened(0.1))
+	_box(c, Vector3(0, 0.34, -0.04), Vector3(0.58, 0.42, 0.12), case_col)
+	var screen := _box(c, Vector3(0, 0.345, 0.025), Vector3(0.5, 0.34, 0.012), Color(0.06, 0.2, 0.26), false, 0.9)
+	screen.name = "Screen"
+	# Vài dòng chữ vàng trên màn hình.
+	for i in 5:
+		var w := 0.34 - (i % 3) * 0.08
+		_box(c, Vector3(-0.08 + (w - 0.34) / 2.0, 0.44 - i * 0.055, 0.033), Vector3(w, 0.018, 0.004), Color(1.0, 0.78, 0.28), false, 0.8)
+	_box(c, Vector3(0.0, 0.01, 0.3), Vector3(0.44, 0.025, 0.14), case_col.darkened(0.1))
+	var up := UsePoint.new()
+	up.name = "ComputerUse"
+	up.action = &"open_computer"
+	up.prompt_text = "Dùng máy tính"
+	up.reach = 2.6
+	up.size = Vector3(0.7, 0.6, 0.5)
+	up.position = Vector3(0, 0.3, 0.0)
+	c.add_child(up)
+	for n in c.find_children("*", "MeshInstance3D", true, false):
+		n.set_meta("no_merge", true)
 
 
 func _build_seating() -> void:

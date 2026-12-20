@@ -56,6 +56,19 @@ func toggle_mode() -> void:
 	_apply_mode()
 
 
+## Sau khi dịch chuyển nhân vật sang cảnh khác: đưa camera về ngay sau lưng nhân vật, không trượt qua.
+func snap_behind() -> void:
+	if target == null:
+		return
+	_yaw = target.rotation.y + PI
+	_pitch = 0.0
+	_touch_yaw = 0.0
+	_touch_pitch = 0.0
+	global_position = target.global_position
+	if mode != Mode.ISO:
+		rotation = Vector3(0, _yaw, 0)
+
+
 func _set_model_hidden(hidden: bool) -> void:
 	# Góc nhìn thứ nhất: tắt hẳn các mesh thân người (~200 draw call + đổ bóng), chỉ giữ đèn pin cầm tay.
 	if target == null:

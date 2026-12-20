@@ -15,6 +15,13 @@ var tools: Array[String] = []
 ## Tên khu vực nhân vật đang đứng (rỗng khi chưa xác định).
 var current_area: String = ""
 
+const OFFICE_SCENE := "res://scenes/locations/detective_office.tscn"
+const OFFICE_START := Vector3(-0.4, 0.05, 3.2)
+
+var cases_screen: CasesScreen
+var _location: Node
+var _traveling := false
+var _fade: ColorRect
 var _zones: Array[AreaZone] = []
 var _dialogue_ended_at: int = -DIALOGUE_REOPEN_DELAY_MS
 
@@ -39,19 +46,27 @@ func _ready() -> void:
 	camera_rig.target = player
 	camera_rig.global_position = player.global_position
 
-	for node in get_tree().get_nodes_in_group("interactable"):
-		var item := node as Interactable
-		item.interacted.connect(_on_interacted)
-		item.too_far.connect(_on_too_far)
+	_location = get_node_or_null("Office")
+	cases_screen = CasesScreen.new()
+	cases_screen.name = "CasesScreen"
+	add_child(cases_screen)
+	cases_screen.closed.connect(_on_cases_closed)
+	cases_screen.travel_requested.connect(_on_travel_requested)
+	var fade_layer := CanvasLayer.new()
+	fade_layer.layer = 60
+	add_child(fade_layer)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(_fade)
+	_wire_location()
 	Dialogic.timeline_ended.connect(_on_dialogue_ended)
 
 	hud.notebook_pressed.connect(_toggle_notebook)
 	hud.flashlight_pressed.connect(player.toggle_flashlight)
 	player.flashlight_toggled.connect(hud.set_flashlight_on)
 	notebook.closed.connect(_on_notebook_closed)
-
-	for node in get_tree().get_nodes_in_group("light_reveal"):
-		(node as LightReveal).revealed.connect(_on_revealed)
 
 	# Sự kiện 1: bóng đen trèo tường ở sân sau.
 	var intruder := GardenIntruder.new()
@@ -62,9 +77,6 @@ func _ready() -> void:
 	intruder.add_to_group("usable")
 	add_child(intruder)
 
-	for node in get_tree().get_nodes_in_group("area_zones"):
-		_zones.append(node as AreaZone)
-
 	var saved := SaveManager.load_game()
 	for clue_id in saved.get("found_clues", []):
 		found_clues.append(str(clue_id))
@@ -72,9 +84,100 @@ func _ready() -> void:
 		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % found_clues.size())
 
 
+## Nối tín hiệu cho mọi vật tương tác / vùng / điểm dùng của cảnh đang nạp (gọi lại sau mỗi lần đổi cảnh).
+func _wire_location() -> void:
+	for node in get_tree().get_nodes_in_group("interactable"):
+		var item := node as Interactable
+		if not item.interacted.is_connected(_on_interacted):
+			item.interacted.connect(_on_interacted)
+			item.too_far.connect(_on_too_far)
+	for node in get_tree().get_nodes_in_group("light_reveal"):
+		var lr := node as LightReveal
+		if not lr.revealed.is_connected(_on_revealed):
+			lr.revealed.connect(_on_revealed)
+	for node in get_tree().get_nodes_in_group("use_points"):
+		var up := node as UsePoint
+		if not up.used.is_connected(_on_use_point):
+			up.used.connect(_on_use_point)
+	_zones.clear()
+	for node in get_tree().get_nodes_in_group("area_zones"):
+		_zones.append(node as AreaZone)
+	current_area = ""
+
+
+func _on_use_point(action: StringName) -> void:
+	if _in_dialogue() or _traveling:
+		return
+	match action:
+		&"open_computer":
+			player.velocity = Vector3.ZERO
+			player.set_physics_process(false)
+			cases_screen.open(found_clues)
+		&"return_office":
+			_change_location(OFFICE_SCENE, OFFICE_START, 180.0, "Về văn phòng thám tử", false)
+
+
+func _on_cases_closed() -> void:
+	player.set_physics_process(true)
+
+
+func _on_travel_requested(case_data: Dictionary) -> void:
+	var start_arr: Array = case_data.get("start", [0, 0.05, 0])
+	var start := Vector3(float(start_arr[0]), float(start_arr[1]), float(start_arr[2]))
+	_change_location(str(case_data.get("scene", "")), start, float(case_data.get("start_yaw", 180.0)),
+			"Đến hiện trường: %s" % case_data.get("title", ""), true)
+
+
+## Chuyển người chơi sang cảnh khác (văn phòng <-> hiện trường): mờ dần, thay cảnh, đặt lại nhân vật và camera.
+func _change_location(scene_path: String, start: Vector3, yaw_deg: float, message: String, add_exit: bool) -> void:
+	if _traveling or scene_path.is_empty():
+		return
+	var packed := load(scene_path) as PackedScene
+	if packed == null:
+		hud.show_message("Không mở được địa điểm này.")
+		cases_screen.close()
+		return
+	_traveling = true
+	cases_screen.close(false)
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(false)
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.35)
+	await tw.finished
+	_zones.clear()
+	if _location != null and is_instance_valid(_location):
+		_location.queue_free()
+	_location = packed.instantiate()
+	add_child(_location)
+	if add_exit:
+		var exit_point := UsePoint.new()
+		exit_point.name = "ExitToOffice"
+		exit_point.action = &"return_office"
+		exit_point.prompt_text = "Về văn phòng"
+		exit_point.reach = 3.0
+		exit_point.size = Vector3(3.4, 1.2, 1.2)
+		exit_point.position = Vector3(start.x, 0.6, start.z + 1.9)
+		_location.add_child(exit_point)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	player.global_position = start
+	player.rotation.y = deg_to_rad(yaw_deg)
+	player.reset_physics_interpolation()
+	camera_rig.snap_behind()
+	_wire_location()
+	hud.show_message(message)
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.5)
+	await tw2.finished
+	player.set_physics_process(true)
+	_traveling = false
+
+
 func _process(_delta: float) -> void:
 	_update_hint()
 	for zone in _zones:
+		if not is_instance_valid(zone):
+			continue
 		if zone.contains(player.global_position):
 			if zone.display_name != current_area:
 				# Lần đầu (vừa vào game) chỉ ghi nhận, không báo.
@@ -175,7 +278,7 @@ func _toggle_notebook() -> void:
 	if notebook.visible:
 		notebook.close()
 		return
-	if Dialogic.current_timeline != null:
+	if Dialogic.current_timeline != null or cases_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -248,7 +351,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return notebook.visible or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return notebook.visible or cases_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:
