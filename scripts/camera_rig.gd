@@ -15,13 +15,15 @@ var pov_mode: bool:
 @export var pov_pitch_deg: float = -17.0
 @export var pov_fov: float = 68.0
 @export var look_sensitivity: float = 0.006
-@export var touch_sensitivity: float = 0.0035
+@export var touch_sensitivity: float = 0.0018
 @export var key_turn_speed: float = 2.2
 
 
 var _yaw: float = 0.0
 var _looking := false
 var _look_finger := -1
+var _touch_yaw := 0.0
+var _touch_pitch := 0.0
 var _yaw_init := false
 var _pitch := 0.0
 var _cam: Camera3D
@@ -111,8 +113,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.index == _look_finger:
 			_look_finger = -1
 	elif event is InputEventScreenDrag and event.index == _look_finger:
-		_yaw -= event.relative.x * touch_sensitivity
-		_pitch = clampf(_pitch - event.relative.y * touch_sensitivity, -1.0, 1.0)
+		# Gom độ xoay vào bộ đệm rồi xả dần mỗi khung hình để không bị giật cục theo từng sự kiện.
+		var rel: Vector2 = event.relative.limit_length(30.0)
+		_touch_yaw -= rel.x * touch_sensitivity
+		_touch_pitch -= rel.y * touch_sensitivity
 
 
 func _process(delta: float) -> void:
@@ -128,6 +132,11 @@ func _process(delta: float) -> void:
 		var weight := 1.0 - exp(-follow_speed * delta)
 		global_position = global_position.lerp(tpos, weight)
 		return
+	var w := 1.0 - exp(-18.0 * delta)
+	_yaw += _touch_yaw * w
+	_pitch = clampf(_pitch + _touch_pitch * w, -1.0, 1.0)
+	_touch_yaw *= 1.0 - w
+	_touch_pitch *= 1.0 - w
 	if Input.is_key_pressed(KEY_Q):
 		_yaw += key_turn_speed * delta
 	if Input.is_key_pressed(KEY_E):
