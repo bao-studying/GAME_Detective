@@ -32,7 +32,8 @@ const ROOM_D := 18.0
 
 const TEX_DIR := "res://art/textures/"
 const WALL_TALL := 2.6    # tường Bắc và Tây cao; các tường còn lại thấp để nhìn xuyên vào trong
-const WALL_LOW := 1.0
+const WALL_LOW := 2.6    # nay cũng cao bằng WALL_TALL: nhà kín, nhìn từ trong không thấy nền đen bên ngoài
+const WALL_ISO := 1.0    # góc isometric: hạ tường Nam/Đông/vách ngăn xuống cho nhìn xuyên vào
 const HALF_W := 18.5      # nửa chiều ngang tính cả bề dày tường ngoài
 const HALF_D := 9.5
 
@@ -52,6 +53,10 @@ var _lamps: Dictionary = {}
 var _lamp_tweens: Dictionary = {}
 var _all_lights: Array[OmniLight3D] = []
 var _cull_timer := 0.0
+var _iso_walls: Array[MeshInstance3D] = []   # mesh tường cần hạ thấp ở góc isometric
+var _iso_holder: Node3D                      # lớp ốp/mũ tường Nam, Đông, vách ngăn (hạ cùng)
+var _ceiling: MeshInstance3D
+var _iso_state := false
 
 
 func _ready() -> void:
@@ -65,11 +70,14 @@ func _ready() -> void:
 	_build_entrance()
 	_build_switches()
 	_build_crime_scene()
+	_build_ceiling()
+	_start_dark()
 	_merge_static_meshes()
 
 
 func _process(delta: float) -> void:
 	_update_garden_door(delta)
+	_update_view_mode()
 	_cull_timer -= delta
 	if _cull_timer <= 0.0:
 		_cull_timer = 0.2
@@ -140,21 +148,82 @@ func _texture(rows: Array) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Trần nhà phủ phòng khách và nhà bếp (sân sau để hở trời đêm). Ẩn khi chơi ở góc isometric.
+func _build_ceiling() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.5, 0.46, 0.4)
+	mat.roughness = 1.0
+	var bm := BoxMesh.new()
+	bm.size = Vector3(24.6, 0.14, HALF_D * 2.0 + 0.1)
+	_ceiling = MeshInstance3D.new()
+	_ceiling.name = "Ceiling"
+	_ceiling.mesh = bm
+	_ceiling.material_override = mat
+	_ceiling.position = Vector3(-6.0 - 0.1, WALL_TALL + 0.07, 0)
+	_ceiling.set_meta("no_merge", true)
+	add_child(_ceiling)
+
+
+## Góc isometric (camera cao, nhìn từ Nam-Đông): bỏ trần, hạ tường Nam/Đông và vách ngăn.
+func _update_view_mode() -> void:
+	var rig := get_node_or_null("../../CameraRig")
+	if rig == null:
+		return
+	var iso: bool = rig.get("mode") == 2
+	if iso == _iso_state:
+		return
+	_iso_state = iso
+	if _ceiling != null:
+		_ceiling.visible = not iso
+	var k := WALL_ISO / WALL_TALL if iso else 1.0
+	for m in _iso_walls:
+		m.scale.y = k * WALL_TALL / (m.mesh as BoxMesh).size.y
+		m.position.y = k * WALL_TALL / 2.0
+	if _iso_holder != null:
+		_iso_holder.scale.y = k
+
+
+## Vào nhà là tối: mọi đèn phòng tắt sẵn, công tắc ở vị trí tắt. Người chơi dùng đèn pin hoặc tự bật công tắc.
+func _start_dark() -> void:
+	for room in _lamps:
+		for lamp in _lamps[room]:
+			var l: Light3D = lamp["light"]
+			l.light_energy = 0.0
+			l.visible = false
+			var m := lamp["mat"] as StandardMaterial3D
+			if m != null:
+				m.emission_energy_multiplier = 0.0
+				m.albedo_color = lamp_color.darkened(0.55)
+	var holder := get_node_or_null("Switches")
+	if holder != null:
+		for sw in holder.get_children():
+			if sw is LightSwitch:
+				sw.is_on = false
+
+
 func _style_walls() -> void:
 	var walls := get_node_or_null("../Walls")
 	if walls == null:
 		return
-	# Hai tường phía xa camera (Bắc và Tây) cao lên cho có cảm giác căn phòng; các tường còn lại giữ thấp.
-	for tall in ["OuterNorth", "OuterWest"]:
-		var mesh := walls.get_node_or_null("%s/Mesh" % tall) as MeshInstance3D
-		if mesh != null:
-			mesh.scale = Vector3(1, WALL_TALL, 1)
-			mesh.position.y = WALL_TALL / 2.0
+	# Mọi bức tường (ngoài và vách ngăn) cao đủ che tầm nhìn góc người thứ nhất.
+	for body in walls.get_children():
+		var mesh := body.get_node_or_null("Mesh") as MeshInstance3D
+		if mesh == null or not (mesh.mesh is BoxMesh):
+			continue
+		var h: float = (mesh.mesh as BoxMesh).size.y
+		mesh.scale = Vector3(1, WALL_TALL / h, 1)
+		mesh.position.y = WALL_TALL / 2.0
+		_iso_walls.append(mesh)
+		if body.name.begins_with("Outer") and body.name in ["OuterNorth", "OuterWest"]:
+			_iso_walls.erase(mesh)
 	var w := Node3D.new()
 	w.name = "WallDetail"
 	add_child(w)
+	_iso_holder = Node3D.new()
+	_iso_holder.name = "IsoWalls"
+	w.add_child(_iso_holder)
 	_build_inner_walls(w)
-	_build_outer_walls(w)
+	_build_outer_walls(_iso_holder)
 	_build_wall_caps(w)
 	# Khung cửa thông giữa các phòng.
 	for x in [-6.0, 6.0]:
@@ -183,6 +252,19 @@ func _build_inner_walls(w: Node3D) -> void:
 	# Sân sau: tường rào vữa xám loang, chân tường rêu.
 	_wall_skin(w, Vector3(12, WALL_TALL / 2.0, z_in), Vector2(12, WALL_TALL), 0, "wall_plaster", 2.0, Color(0.42, 0.44, 0.42))
 	_wall_skin(w, Vector3(12, 0.3, z_in + 0.012), Vector2(12, 0.6), 0, "wall_plaster", 2.0, Color(0.34, 0.46, 0.30))
+	# Mặt trong tường Nam, Đông và hai mặt vách ngăn quay vào phòng (trước đây chỉ có mặt ngoài).
+	var z_s := HALF_D - 0.5 - 0.01   # mặt trong tường Nam (z = 9)
+	var x_e := HALF_W - 0.5 - 0.01   # mặt trong tường Đông (x = 18)
+	var gray := Color(0.42, 0.44, 0.42)
+	for seg in [[-18.0, -13.5], [-10.5, -6.0]]:   # phòng khách, chừa lối vào chính
+		var cx: float = (seg[0] + seg[1]) / 2.0
+		_wall_skin(_iso_holder, Vector3(cx, WALL_TALL / 2.0, z_s), Vector2(seg[1] - seg[0], WALL_TALL), 180, "wall_paper", 1.0)
+	_wall_skin(_iso_holder, Vector3(0, WALL_TALL / 2.0, z_s), Vector2(12, WALL_TALL), 180, "wall_plaster", 2.0, Color(0.98, 0.90, 0.66))
+	_wall_skin(_iso_holder, Vector3(12, WALL_TALL / 2.0, z_s), Vector2(12, WALL_TALL), 180, "wall_plaster", 2.0, gray)
+	_wall_skin(_iso_holder, Vector3(x_e, WALL_TALL / 2.0, 0), Vector2(HALF_D * 2.0 - 1.0, WALL_TALL), -90, "wall_plaster", 2.0, gray)
+	for z_mid in [-5.25, 5.25]:
+		_wall_skin(_iso_holder, Vector3(-6.0 - 0.26, WALL_TALL / 2.0, z_mid), Vector2(7.5, WALL_TALL), -90, "wall_paper", 1.0)
+		_wall_skin(_iso_holder, Vector3(6.0 - 0.26, WALL_TALL / 2.0, z_mid), Vector2(7.5, WALL_TALL), -90, "wall_plaster", 2.0, Color(0.98, 0.90, 0.66))
 	# Phào chân tường: sát mặt tường (trước đây cách tường 0.25 m).
 	for room_x in [-12.0, 0.0, 12.0]:
 		_box(w, Vector3(room_x, 0.09, z_in + 0.045), Vector3(ROOM_W, 0.18, 0.09), trim_color)
@@ -687,7 +769,7 @@ func _build_windows() -> void:
 	_window(r, Vector3(-17.99, 1.75, 1.0), 90.0, Vector2(2.4, 1.3), true)
 	_moon_stripes(r, Vector3(-17.6, 0.0, 1.0), 2.4)
 	# Ánh sáng lạnh sát cửa sổ để vùng này ngả xanh, đối lập với ánh đèn vàng.
-	_light(r, Vector3(-16.3, 1.9, 1.0), moon_color, 0.8, 6.5)
+	_light(r, Vector3(-16.3, 1.9, 1.0), moon_color, 0.3, 6.5)
 	# Nhà bếp: cửa sổ nhỏ trên tường Bắc, giữa bếp và tủ lạnh.
 	_window(r, Vector3(2.7, 1.9, -8.99), 0.0, Vector2(1.0, 0.9), false)
 
