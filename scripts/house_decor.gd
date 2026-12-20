@@ -26,7 +26,7 @@ const ROOM_D := 18.0
 @export var lamp_color := Color(1.0, 0.78, 0.45)
 
 @export_group("Ánh sáng")
-@export var lamp_energy := 2.4
+@export var lamp_energy := 3.1
 @export var lamp_range := 7.0
 @export var moon_color := Color(0.62, 0.74, 1.0)
 
@@ -426,7 +426,7 @@ func _build_kitchen() -> void:
 	var pl := _light(r, Vector3(tx, 1.8, tz), lamp_color, lamp_energy, lamp_range)
 	_register_lamp(&"kitchen", pl, shade)
 	# Vầng sáng ấm đổ bóng thật của bàn và ghế xuống sàn gạch: điểm nhấn của phòng bếp.
-	_register_lamp(&"kitchen", _spot(r, Vector3(tx, 2.05, tz), lamp_color, 2.2, 9.0, 58.0, true), null)
+	_register_lamp(&"kitchen", _spot(r, Vector3(tx, 2.05, tz), lamp_color, 2.9, 9.0, 58.0, false), null)
 	# Bồn rửa trên quầy phía nam (quầy gỗ có sẵn): chậu, vòi, nồi cơm.
 	_box(r, Vector3(-0.6, 0.93, 6.5), Vector3(1.0, 0.05, 0.8), steel_color)
 	_box(r, Vector3(-0.6, 1.2, 6.9), Vector3(0.06, 0.5, 0.06), steel_color)
