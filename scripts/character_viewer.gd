@@ -11,28 +11,28 @@ const COLOR_FIELDS := [
 	["hair_color", "Tóc, lông mày"],
 	["cap_color", "Mũ"],
 	["cap_dark_color", "Mũ (lưỡi trai, đường may)"],
-	["coat_color", "Áo măng tô"],
-	["coat_dark_color", "Áo (ve, cổ, gấu tay)"],
-	["vest_color", "Vest bên trong"],
-	["scarf_color", "Khăn"],
-	["sweater_color", "Thân đèn pin"],
+	["shirt_color", "Sơ mi"],
+	["shirt_shade_color", "Sơ mi (cổ tay xắn)"],
+	["vest_color", "Áo len vest"],
+	["vest_dark_color", "Áo len (viền cổ, gấu)"],
 	["pants_color", "Quần"],
-	["pants_cuff_color", "Gấu quần"],
+	["pants_cuff_color", "Gấu quần xắn"],
+	["sock_color", "Tất"],
 	["shoe_color", "Bốt"],
 	["sole_color", "Đế bốt"],
-	["leather_color", "Da (đai, dây đeo)"],
-	["bag_color", "Túi"],
-	["glasses_color", "Kính"],
-	["brass_color", "Khoá, kính lúp"],
+	["lace_color", "Dây buộc giày"],
+	["leather_color", "Da (dây đeo, nắp túi)"],
+	["bag_color", "Thân túi"],
+	["brass_color", "Khoá, vòng đồng"],
+	["flashlight_color", "Thân đèn pin"],
 	["iris_color", "Tròng mắt"],
 	["mouth_color", "Miệng"],
-	["blush_color", "Má hồng"],
 ]
 
 const VIEWS := {
-	"Toàn thân": [Vector3(0.0, 0.8, 0.0), 3.4],
-	"Thân trên": [Vector3(0.0, 1.05, 0.0), 1.9],
-	"Mặt": [Vector3(0.0, 1.32, 0.0), 1.0],
+	"Toàn thân": [Vector3(0.0, 0.85, 0.0), 4.6],
+	"Thân trên": [Vector3(0.0, 1.2, 0.0), 2.3],
+	"Mặt": [Vector3(0.0, 1.56, 0.0), 1.05],
 }
 
 var _rig: CharacterBody3D
@@ -45,10 +45,10 @@ var _run_speed := 5.0
 var _flash := false
 
 var _camera: Camera3D
-var _target := Vector3(0.0, 0.8, 0.0)
+var _target := Vector3(0.0, 0.85, 0.0)
 var _yaw := 0.55
 var _pitch := 0.18
-var _dist := 3.4
+var _dist := 4.6
 var _auto_rotate := false
 
 var _rebuild_timer: Timer
@@ -98,8 +98,8 @@ func _build_world() -> void:
 	add_child(_sun)
 
 	var floor_mesh := CylinderMesh.new()
-	floor_mesh.top_radius = 1.4
-	floor_mesh.bottom_radius = 1.4
+	floor_mesh.top_radius = 1.6
+	floor_mesh.bottom_radius = 1.6
 	floor_mesh.height = 0.04
 	floor_mesh.radial_segments = 48
 	var floor_mat := StandardMaterial3D.new()
@@ -118,7 +118,7 @@ func _build_world() -> void:
 	add_child(_rig)
 
 	_camera = Camera3D.new()
-	_camera.fov = 35.0
+	_camera.fov = 32.0
 	_camera.current = true
 	add_child(_camera)
 	_update_camera()
@@ -252,7 +252,7 @@ func _build_ui() -> void:
 	_head_label = head_row.get_meta("value_label")
 	box.add_child(head_row)
 	var head_hint := Label.new()
-	head_hint.text = "0,95 là mascot 4 đầu; từ 1,2 trở lên là chibi."
+	head_hint.text = "1,0 là tỉ lệ người lớn (7 đầu); từ 1,2 trở lên ra dáng hoạt hình."
 	head_hint.modulate = Color(1.0, 1.0, 1.0, 0.6)
 	head_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(head_hint)
