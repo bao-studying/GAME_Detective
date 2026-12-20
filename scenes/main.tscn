@@ -1,22 +1,18 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
-[ext_resource type="PackedScene" path="res://scenes/locations/clue_prop.tscn" id="4_clue"]
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="5_rig"]
-[ext_resource type="PackedScene" path="res://scenes/dev/dialogue_test_npc.tscn" id="6_npc"]
-[ext_resource type="PackedScene" path="res://scenes/locations/crime_area.tscn" id="7_area"]
-[ext_resource type="PackedScene" path="res://scenes/dev/tool_flashlight.tscn" id="8_tool"]
-[ext_resource type="PackedScene" path="res://scenes/dev/hidden_footprint.tscn" id="9_hidden"]
+[ext_resource type="PackedScene" path="res://scenes/locations/detective_office.tscn" id="7_area"]
 [ext_resource type="PackedScene" path="res://scenes/ui/clue_notebook.tscn" id="10_notebook"]
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 1
 background_color = Color(0.012, 0.018, 0.035, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.46, 0.54, 0.82, 1)
-ambient_light_energy = 0.065
+ambient_light_color = Color(0.86, 0.78, 0.68, 1)
+ambient_light_energy = 0.42
 tonemap_mode = 2
 adjustment_enabled = true
 adjustment_contrast = 1.08
@@ -39,36 +35,11 @@ shadow_blur = 1.4
 directional_shadow_mode = 0
 directional_shadow_max_distance = 48.0
 
-[node name="CrimeArea" parent="." instance=ExtResource("7_area")]
+[node name="Office" parent="." instance=ExtResource("7_area")]
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
-position = Vector3(-12, 0.05, 11.6)
+position = Vector3(-0.4, 0.05, 3.2)
 rotation_degrees = Vector3(0, 180, 0)
-
-[node name="CluePropTest" parent="." instance=ExtResource("4_clue")]
-position = Vector3(10, 0, -2.9)
-clue_id = &"clue_cigar_butt"
-display_name = "Vật chứng 1"
-
-[node name="Visual" parent="CluePropTest" index="0"]
-look = 4
-
-[node name="CluePropTest2" parent="." instance=ExtResource("4_clue")]
-position = Vector3(-0.8, 0, -4.3)
-clue_id = &"clue_torn_cloth"
-display_name = "Vật chứng 2"
-
-[node name="Visual" parent="CluePropTest2" index="0"]
-look = 4
-
-[node name="DialogueTestNpc" parent="." instance=ExtResource("6_npc")]
-position = Vector3(-9, 0, -3)
-
-[node name="ToolFlashlight" parent="." instance=ExtResource("8_tool")]
-position = Vector3(-9.5, 0, 2.5)
-
-[node name="HiddenFootprint" parent="." instance=ExtResource("9_hidden")]
-position = Vector3(-14.5, 0, 4)
 
 [node name="CameraRig" type="Node3D" parent="."]
 physics_interpolation_mode = 2

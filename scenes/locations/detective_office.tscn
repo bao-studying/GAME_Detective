@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/area_zone.gd" id="1_zone"]
+[ext_resource type="Script" path="res://scripts/office_decor.gd" id="2_decor"]
+
+[node name="DetectiveOffice" type="Node3D"]
+
+[node name="Zones" type="Node3D" parent="."]
+
+[node name="Zone1" type="Node3D" parent="Zones" groups=["area_zones"]]
+script = ExtResource("1_zone")
+display_name = "Văn phòng thám tử"
+size = Vector2(10, 8)
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("2_decor")

@@ -31,14 +31,17 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _held == null or not is_instance_valid(_held):
 		_held = get_parent().find_child("FlashlightHeld", true, false) as Node3D
-	var show_beam := _player != null and _player.flashlight_on and _held != null and _held.visible
+	var vm: FlashlightViewmodel = _player.viewmodel if _player != null else null
+	var use_vm := vm != null and vm.is_active()
+	var show_beam := _player != null and _player.flashlight_on and (use_vm or (_held != null and _held.visible))
 	visible = show_beam
 	if _dust != null:
 		_dust.emitting = show_beam
 	if not show_beam or _spot == null:
 		return
 	var forward := -_spot.global_transform.basis.z.normalized()
-	global_transform = Transform3D(Basis.looking_at(forward, Vector3.UP), _held.to_global(lens_offset))
+	var origin := vm.lens_global_position() if use_vm else _held.to_global(lens_offset)
+	global_transform = Transform3D(Basis.looking_at(forward, Vector3.UP), origin)
 
 
 func _build_cone() -> void:

@@ -27,6 +27,13 @@ var _acting: bool = false
 
 @onready var _flashlight: SpotLight3D = $Flashlight
 @onready var _model: DetectiveModel = $Model
+## Đèn pin + tay ở góc nhìn thứ nhất (do CameraRig gắn vào camera).
+var viewmodel: FlashlightViewmodel
+
+
+## Đang cúi nhặt / khám xét.
+func is_acting_now() -> bool:
+	return _acting
 
 
 func _ready() -> void:

@@ -36,6 +36,17 @@ func _ready() -> void:
 	_apply_mode()
 
 
+## Gắn đèn pin + tay góc nhìn thứ nhất vào camera (một lần, khi đã có target là Player).
+func _ensure_viewmodel() -> void:
+	var p := target as Player
+	if p == null or p.viewmodel != null or _cam == null:
+		return
+	var vm := FlashlightViewmodel.new()
+	_cam.add_child(vm)
+	vm.setup(p, _cam)
+	p.viewmodel = vm
+
+
 func toggle_mode() -> void:
 	mode = ((mode as int + 1) % 3) as Mode
 	if mode != Mode.ISO and target != null:
@@ -49,7 +60,7 @@ func _set_model_hidden(hidden: bool) -> void:
 		return
 	for n in target.find_children("*", "MeshInstance3D", true, false):
 		var path := str(n.get_path())
-		if path.contains("FlashlightBeam") or path.contains("FlashlightHeld"):
+		if path.contains("FlashlightBeam"):
 			continue
 		var mi := n as MeshInstance3D
 		if hidden:
@@ -107,6 +118,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if target == null:
 		return
+	_ensure_viewmodel()
 	var tpos := target.get_global_transform_interpolated().origin
 	if not _yaw_init:
 		_yaw_init = true

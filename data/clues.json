@@ -14,6 +14,41 @@
 			"description": "Mảnh vải len xám mắc vào cạnh tủ bếp, còn vương mùi nước hoa nam.",
 			"area": "Nhà bếp",
 			"no": 2
+		},
+		{
+			"id": "clue_office_safe",
+			"name": "Két sắt",
+			"description": "Khoá số không bị phá, nhưng quanh đĩa xoay có vết xước mới. Kẻ lạ biết mật mã hoặc đã dò rất khéo.",
+			"area": "Văn phòng thám tử",
+			"no": 3
+		},
+		{
+			"id": "clue_office_folder",
+			"name": "Tập hồ sơ vụ án",
+			"description": "Hồ sơ nhân chứng kẹp dưới tờ báo cũ. Trang cuối bị xé mất một góc.",
+			"area": "Văn phòng thám tử",
+			"no": 4
+		},
+		{
+			"id": "clue_office_phone",
+			"name": "Điện thoại bàn",
+			"description": "Ống nghe còn ấm hơi tay. Cuộc gọi cuối lúc nửa đêm: chỉ nghe tiếng thở, rồi tiếng còi tàu.",
+			"area": "Văn phòng thám tử",
+			"no": 5
+		},
+		{
+			"id": "clue_office_drawer",
+			"name": "Ngăn kéo bàn",
+			"description": "Ngăn dưới không khoá, bên trong có hộp diêm của một quán bar ở bến tàu.",
+			"area": "Văn phòng thám tử",
+			"no": 6
+		},
+		{
+			"id": "clue_office_board",
+			"name": "Bảng chứng cứ",
+			"description": "Sợi dây đỏ nối các nghi phạm đều dẫn về một gương mặt chưa có tên.",
+			"area": "Văn phòng thám tử",
+			"no": 7
 		}
 	]
 }

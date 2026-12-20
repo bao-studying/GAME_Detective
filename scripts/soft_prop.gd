@@ -88,10 +88,16 @@ func _build_flashlight() -> void:
 	root.position = Vector3(0, 0.045, 0)
 	root.rotation.y = deg_to_rad(28.0)
 	add_child(root)
-	var flat := Vector3(0, 0, PI / 2.0)
-	_add(root, _capsule(0.04, 0.24, 6), accent_color, Vector3.ZERO, flat, Vector3.ONE, 1.45)
-	_add(root, _cylinder(0.062, 0.045, 0.07, 6), steel_color, Vector3(0.15, 0, 0), flat, Vector3.ONE, 1.45)
-	_add(root, _cylinder(0.05, 0.05, 0.012, 6), Color(1.0, 0.97, 0.75), Vector3(0.19, 0, 0), flat)
+	# Cùng mẫu đèn pin vàng (FlashlightMesh) nằm ngang trên sàn, đầu đèn quay về +X; viền sáng đập nhẹ quanh thân.
+	root.position = Vector3(0, 0.066, 0)
+	var torch := FlashlightMesh.build(root, false)
+	torch.rotation = Vector3(0, 0, PI / 2.0)
+	var halo := MeshInstance3D.new()
+	halo.mesh = _capsule(0.07, 0.40, 10)
+	halo.position = Vector3(-0.02, 0, 0)
+	halo.rotation = Vector3(0, 0, PI / 2.0)
+	halo.set_surface_override_material(0, _glow_mat)
+	root.add_child(halo)
 
 
 func _build_crate() -> void:

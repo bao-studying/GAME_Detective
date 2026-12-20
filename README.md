@@ -3,8 +3,11 @@
 Game thám tử 3D indie, làm bằng **Godot 4.7.1** (GDScript, renderer Compatibility).
 Cốt truyện noir u tối, nét vẽ hoạt hoạ nhẹ nhàng. Mục tiêu: PC Windows, Android và bản web demo (itch.io).
 
-> Trạng thái hiện tại: **khung dự án + màn thử nghiệm** (nhân vật đi lại, bấm vào một vật để khám xét, lưu/tải).
-> Màn thử nghiệm chỉ để kiểm tra đường ống build/deploy, sẽ được thay bằng game thật.
+> Trạng thái hiện tại: **khung dự án + không gian chính là Văn phòng thám tử** (`scenes/locations/detective_office.tscn`,
+> dựng bởi `scripts/office_decor.gd`): bàn máy chữ, bảng chứng cứ dây đỏ, tủ hồ sơ, két sắt, cửa kính "DETECTIVE RONK".
+> Nhặt đèn pin vàng cạnh cửa ra vào (phím R bật/tắt, F nhặt/thu thập), khám xét két sắt, tài liệu, điện thoại, ngăn kéo, bảng chứng cứ.
+> Đèn pin và bàn tay cầm đèn góc nhìn thứ nhất: `scripts/flashlight_mesh.gd` (mô hình) + `scripts/flashlight_viewmodel.gd`.
+> Căn nhà phố cũ (`scenes/locations/crime_area.tscn`) vẫn còn trong repo nhưng không còn nằm trong `main.tscn`.
 
 ## Chạy thử trên máy
 
