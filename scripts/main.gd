@@ -20,7 +20,21 @@ var _dialogue_ended_at: int = -DIALOGUE_REOPEN_DELAY_MS
 
 
 
+## Điện thoại / máy cảm ứng: render 3D ở 75% độ phân giải để nhẹ máy (giao diện 2D vẫn nét).
+const MOBILE_3D_SCALE := 0.75
+
+
+func _apply_mobile_quality() -> void:
+	var touch := OS.has_feature("mobile")
+	if not touch and OS.has_feature("web"):
+		touch = bool(JavaScriptBridge.eval("(navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(pointer: coarse)').matches", true))
+	if touch:
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		get_viewport().scaling_3d_scale = MOBILE_3D_SCALE
+
+
 func _ready() -> void:
+	_apply_mobile_quality()
 	player.camera_rig = camera_rig
 	camera_rig.target = player
 	camera_rig.global_position = player.global_position
