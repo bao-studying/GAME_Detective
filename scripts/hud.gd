@@ -11,6 +11,7 @@ signal flashlight_pressed
 @onready var flashlight_button: Button = $UIRoot/FlashlightButton
 
 var _tween: Tween
+var _hint_label: Label
 
 
 func _ready() -> void:
@@ -18,6 +19,25 @@ func _ready() -> void:
 	joystick.visible = DisplayServer.is_touchscreen_available()
 	notebook_button.pressed.connect(notebook_pressed.emit)
 	flashlight_button.pressed.connect(flashlight_pressed.emit)
+	_hint_label = Label.new()
+	_hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint_label.offset_left = -360
+	_hint_label.offset_right = 360
+	_hint_label.offset_top = -170
+	_hint_label.offset_bottom = -80
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_hint_label.add_theme_font_size_override("font_size", 26)
+	_hint_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.78))
+	_hint_label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.03))
+	_hint_label.add_theme_constant_override("outline_size", 10)
+	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$UIRoot.add_child(_hint_label)
+
+
+## Gợi ý phím gần vật có thể nhặt/tương tác ("" để ẩn).
+func set_hint(text: String) -> void:
+	_hint_label.text = text
 
 
 ## Nút đèn pin chỉ hiện sau khi nhặt được đèn.
@@ -25,7 +45,7 @@ func show_flashlight_button(shown: bool) -> void:
 	flashlight_button.visible = shown
 
 
-## Cập nhật trạng thái nút theo đèn (đèn có thể được bật bằng phím F).
+## Cập nhật trạng thái nút theo đèn (đèn có thể được bật bằng phím R).
 func set_flashlight_on(on: bool) -> void:
 	flashlight_button.set_pressed_no_signal(on)
 

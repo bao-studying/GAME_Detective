@@ -7,7 +7,7 @@ extends Node3D
 ## một hàm _build_xxx và một dòng trong _ready.
 ## Tủ (CABINET) tự mở cửa khi nhân vật khám xét (nghe tín hiệu `interacted` của node cha).
 
-enum Look { FLASHLIGHT, CRATE, CABINET, FOOTPRINT }
+enum Look { FLASHLIGHT, CRATE, CABINET, FOOTPRINT, NONE }
 
 const DOOR_OPEN_ANGLE := deg_to_rad(105.0)
 const DOOR_OPEN_TIME := 0.55
@@ -36,6 +36,13 @@ var _opened := false
 
 
 func _ready() -> void:
+	if look == Look.NONE:
+		# Manh mối chỉ là biển số hiện trường: bỏ hình hộp/tủ và khối chắn đường.
+		var solid := get_parent().get_node_or_null("Solid")
+		if solid != null:
+			solid.queue_free()
+		set_process(false)
+		return
 	match look:
 		Look.FLASHLIGHT:
 			_build_flashlight()

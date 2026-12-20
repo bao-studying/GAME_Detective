@@ -16,7 +16,7 @@ background_mode = 1
 background_color = Color(0.012, 0.018, 0.035, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.46, 0.54, 0.82, 1)
-ambient_light_energy = 0.1
+ambient_light_energy = 0.065
 tonemap_mode = 2
 adjustment_enabled = true
 adjustment_contrast = 1.08
@@ -31,7 +31,7 @@ environment = SubResource("Environment_main")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-55, 30, 0)
 light_color = Color(0.66, 0.76, 1, 1)
-light_energy = 0.12
+light_energy = 0.06
 shadow_enabled = false
 shadow_bias = 0.04
 shadow_normal_bias = 1.2
@@ -46,17 +46,20 @@ position = Vector3(-12, 0.05, 11.6)
 rotation_degrees = Vector3(0, 180, 0)
 
 [node name="CluePropTest" parent="." instance=ExtResource("4_clue")]
-position = Vector3(11, 0, -4)
+position = Vector3(10, 0, -2.9)
 clue_id = &"clue_cigar_butt"
-display_name = "Hộp gỗ ngoài sân"
+display_name = "Vật chứng 1"
+
+[node name="Visual" parent="CluePropTest" index="0"]
+look = 4
 
 [node name="CluePropTest2" parent="." instance=ExtResource("4_clue")]
-position = Vector3(-2, 0, -5.5)
+position = Vector3(-0.8, 0, -4.3)
 clue_id = &"clue_torn_cloth"
-display_name = "Tủ bếp"
+display_name = "Vật chứng 2"
 
 [node name="Visual" parent="CluePropTest2" index="0"]
-look = 2
+look = 4
 
 [node name="DialogueTestNpc" parent="." instance=ExtResource("6_npc")]
 position = Vector3(-9, 0, -3)

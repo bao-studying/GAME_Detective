@@ -16,6 +16,7 @@ var _dot_mat: StandardMaterial3D
 
 func _ready() -> void:
 	input_ray_pickable = true
+	add_to_group("usable")
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.9, 1.0, 0.6)
@@ -56,6 +57,23 @@ func _input_event(_camera: Camera3D, event: InputEvent, _pos: Vector3, _normal: 
 	offset.y = 0.0
 	if offset.length() > reach:
 		return
+	is_on = not is_on
+	_apply_visual()
+	toggled.emit(room, is_on)
+
+
+## Giao diện chung cho nhóm "usable" (phím D).
+func can_use(player: Node3D) -> bool:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	return offset.length() <= reach
+
+
+func prompt() -> String:
+	return "Tắt đèn" if is_on else "Bật đèn"
+
+
+func use() -> void:
 	is_on = not is_on
 	_apply_visual()
 	toggled.emit(room, is_on)

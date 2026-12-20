@@ -74,6 +74,15 @@ func play_inspect(target_pos: Vector3) -> void:
 	_model.play_inspect()
 
 
+## Giữ chặt phía trước (cắt cảnh sự kiện): hai tay giơ nắm, giằng co cho tới khi end_grab().
+func start_grab() -> void:
+	_model.start_grab()
+
+
+func end_grab() -> void:
+	_model.end_grab()
+
+
 func _face_point(point: Vector3) -> void:
 	var d := point - global_position
 	d.y = 0.0

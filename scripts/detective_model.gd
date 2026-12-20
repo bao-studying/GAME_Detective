@@ -15,6 +15,7 @@ signal action_finished(action: StringName)
 const ACTION_NONE := &""
 const ACTION_PICK_UP := &"pick_up"
 const ACTION_INSPECT := &"inspect"
+const ACTION_GRAB := &"grab"   # giữ chặt chân một người (kéo dài tới khi gọi end_grab)
 
 const PICK_UP_DURATION := 1.1
 const INSPECT_DURATION := 1.6
@@ -183,6 +184,17 @@ func play_inspect() -> void:
 	_start_action(ACTION_INSPECT)
 
 
+## Hai tay giữ chặt phía trước và giằng co, cho tới khi gọi end_grab().
+func start_grab() -> void:
+	_action = ACTION_GRAB
+	_action_time = 0.0
+
+
+func end_grab() -> void:
+	if _action == ACTION_GRAB:
+		_action = ACTION_NONE
+
+
 func is_acting() -> bool:
 	return _action != ACTION_NONE
 
@@ -214,6 +226,13 @@ func _physics_process(delta: float) -> void:
 		pose.sh_l = lerpf(pose.sh_l, 1.1, _light_weight)
 		pose.el_l = lerpf(pose.el_l, 0.45, _light_weight)
 	_flashlight_held.visible = _light_weight > 0.02 and not is_acting()
+
+	if _action == ACTION_GRAB:
+		_action_time += delta
+		pose.mix(_grab_pose(_action_time), smoothstep(0.0, 0.25, _action_time))
+		_magnifier.visible = false
+		_apply(pose)
+		return
 
 	var magnifier_visible := false
 	if is_acting():
@@ -330,6 +349,29 @@ func _inspect_pose(t: float) -> Pose:
 	p.sh_l = 0.15
 	p.el_l = 0.2
 	p.skirt = 0.12
+	return p
+
+
+## Giằng co: thân nghiêng hẳn về trước, hai tay giơ cao nắm chặt, chân chống rộng, người giật theo nhịp.
+func _grab_pose(t: float) -> Pose:
+	var p := Pose.new()
+	var tug := sin(t * 11.0)
+	p.waist_y = 0.58
+	p.waist_z = 0.03 * tug
+	p.lean = 0.45 + 0.10 * tug
+	p.head_pitch = -0.35
+	p.head_yaw = 0.0
+	p.torso_yaw = 0.12 * sin(t * 7.0)
+	p.hips_yaw = 0.0
+	p.th_l = 0.55
+	p.kn_l = 0.55
+	p.th_r = -0.35
+	p.kn_r = 0.35
+	p.sh_l = 1.40 + 0.08 * tug
+	p.el_l = 0.15
+	p.sh_r = 1.40 - 0.08 * tug
+	p.el_r = 0.15
+	p.skirt = 0.25
 	return p
 
 

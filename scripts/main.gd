@@ -53,6 +53,15 @@ func _ready() -> void:
 	for node in get_tree().get_nodes_in_group("light_reveal"):
 		(node as LightReveal).revealed.connect(_on_revealed)
 
+	# Sự kiện 1: bóng đen trèo tường ở sân sau.
+	var intruder := GardenIntruder.new()
+	intruder.name = "GardenIntruder"
+	intruder.player = player
+	intruder.camera_rig = camera_rig
+	intruder.hud = hud
+	intruder.add_to_group("usable")
+	add_child(intruder)
+
 	for node in get_tree().get_nodes_in_group("area_zones"):
 		_zones.append(node as AreaZone)
 
@@ -64,6 +73,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_hint()
 	for zone in _zones:
 		if zone.contains(player.global_position):
 			if zone.display_name != current_area:
@@ -78,6 +88,86 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("open_notebook"):
 		_toggle_notebook()
+	elif event.is_action_pressed("pick_up"):
+		var item := _nearest_pick_up()
+		if item != null:
+			_on_interacted(item)
+	elif event.is_action_pressed("interact"):
+		_interact()
+
+
+## F: nhặt đồ / thu thập vật chứng gần nhất (trong tầm với).
+func _nearest_pick_up() -> Interactable:
+	if not _can_act():
+		return null
+	var best: Interactable = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("interactable"):
+		var item := node as Interactable
+		if item == null or item.kind == Interactable.Kind.NPC or not is_instance_valid(item):
+			continue
+		var d := _flat_distance(item)
+		if d <= item.reach and d < best_d:
+			best = item
+			best_d = d
+	return best
+
+
+## D: tương tác (nói chuyện NPC, công tắc đèn, sự kiện). Trả về node gần nhất hoặc null.
+func _nearest_use() -> Node3D:
+	if not _can_act():
+		return null
+	var best: Node3D = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("interactable"):
+		var item := node as Interactable
+		if item == null or item.kind != Interactable.Kind.NPC:
+			continue
+		var d := _flat_distance(item)
+		if d <= item.reach and d < best_d:
+			best = item
+			best_d = d
+	for node in get_tree().get_nodes_in_group("usable"):
+		if node.has_method("can_use") and node.can_use(player):
+			var n3 := node as Node3D
+			var d2 := _flat_distance(n3) if n3 != null and n3 is Area3D else 0.0
+			if d2 < best_d:
+				best = n3 if n3 != null else best
+				best_d = d2
+	return best
+
+
+func _interact() -> void:
+	var target := _nearest_use()
+	if target == null:
+		return
+	if target is DialogueTrigger:
+		_talk(target as DialogueTrigger)
+	else:
+		target.call("use")
+
+
+func _can_act() -> bool:
+	return not _in_dialogue() and player.is_physics_processing()
+
+
+func _flat_distance(n: Node3D) -> float:
+	var o := player.global_position - n.global_position
+	o.y = 0.0
+	return o.length()
+
+
+func _update_hint() -> void:
+	var lines: Array[String] = []
+	var pick := _nearest_pick_up()
+	if pick != null:
+		var verb := "Nhặt" if pick.kind == Interactable.Kind.TOOL else "Thu thập"
+		lines.append("[F] %s: %s" % [verb, pick.display_name])
+	var use := _nearest_use()
+	if use != null:
+		var label: String = use.call("prompt") if use.has_method("prompt") else "Nói chuyện"
+		lines.append("[D] %s" % label)
+	hud.set_hint("\n".join(lines))
 
 
 ## Mở/đóng sổ manh mối (nút trên HUD hoặc phím J). Không mở khi đang hội thoại.
@@ -141,7 +231,7 @@ func _pick_up(tool: ToolPickup) -> void:
 	if tool.tool_id == &"flashlight":
 		player.has_flashlight = true
 		hud.show_flashlight_button(true)
-		hud.show_message("Đã nhặt: %s (nhấn F hoặc nút Đèn pin)" % tool.display_name)
+		hud.show_message("Đã nhặt: %s (nhấn R hoặc nút Đèn pin)" % tool.display_name)
 	else:
 		hud.show_message("Đã nhặt: %s" % tool.display_name)
 

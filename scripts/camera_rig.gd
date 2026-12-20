@@ -120,6 +120,11 @@ func _process(delta: float) -> void:
 		_yaw += key_turn_speed * delta
 	if Input.is_key_pressed(KEY_E):
 		_yaw -= key_turn_speed * delta
+	# W/S: nhìn lên / xuống.
+	if Input.is_action_pressed("look_up"):
+		_pitch = minf(_pitch + key_turn_speed * 0.6 * delta, 1.0)
+	if Input.is_action_pressed("look_down"):
+		_pitch = maxf(_pitch - key_turn_speed * 0.6 * delta, -1.0)
 	global_position = tpos
 	rotation = Vector3(0, _yaw, 0)
 	if mode == Mode.FIRST:
@@ -139,4 +144,4 @@ func _process(delta: float) -> void:
 	if not hit.is_empty():
 		desired = (hit["position"] as Vector3).lerp(pivot, 0.12)
 	_cam.global_position = desired
-	_cam.global_rotation = Vector3(deg_to_rad(pov_pitch_deg), _yaw, 0)
+	_cam.global_rotation = Vector3(deg_to_rad(pov_pitch_deg) + _pitch * 0.5, _yaw, 0)

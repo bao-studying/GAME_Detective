@@ -457,6 +457,7 @@ func _build_garden() -> void:
 	# Cây chuối và cây ổi ở góc phía xa; hàng chậu dọc tường bắc.
 	_tree(r, Vector3(8.0, 0, -7.6), true)
 	_tree(r, Vector3(14.8, 0, -8.0), false)
+	_coconut(r, Vector3(16.3, 0, -4.6))
 	for x in [9.6, 10.6, 11.6]:
 		_pot(r, Vector3(x, 0, -8.5))
 	# Giàn phơi đồ: hai cột, dây, vài món đồ treo.
@@ -495,6 +496,24 @@ func _tree(parent: Node3D, pos: Vector3, banana: bool) -> void:
 		_blob(parent, pos + Vector3(0, 2.1, 0), Vector3(1.0, 0.8, 1.0), leaf_color)
 		_blob(parent, pos + Vector3(0.5, 1.8, 0.3), Vector3(0.6, 0.5, 0.6), leaf_color.darkened(0.12))
 		_blob(parent, pos + Vector3(-0.4, 2.3, -0.3), Vector3(0.6, 0.5, 0.6), leaf_color.lightened(0.1))
+
+
+## Cây dừa cao, thân hơi nghiêng, tán lá rủ và vài trái dừa (đứng sau giàn phơi đồ, sát tường Đông).
+func _coconut(parent: Node3D, pos: Vector3) -> void:
+	parent.add_child(_shadow_at(pos, Vector2(1.4, 1.4)))
+	var trunk := Color(0.40, 0.30, 0.20)
+	for i in 5:
+		var k := float(i) / 4.0
+		_cylinder(parent, pos + Vector3(0.18 * k * k, 0.5 + i * 0.62, 0.0), 0.16 - 0.025 * k, 0.7, trunk.lightened(0.05 * (i % 2)))
+	var top := pos + Vector3(0.2, 3.2, 0.0)
+	for i in 8:
+		var ang := i * TAU / 8.0
+		var leaf := _blob(parent, top + Vector3(cos(ang) * 0.8, -0.1, sin(ang) * 0.8),
+				Vector3(1.0, 0.05, 0.22), leaf_color.darkened(0.1 + 0.05 * (i % 2)))
+		leaf.rotation = Vector3(0, -ang, 0.45)
+	for i in 3:
+		var a := i * TAU / 3.0 + 0.4
+		_blob(parent, top + Vector3(cos(a) * 0.2, -0.3, sin(a) * 0.2), Vector3(0.14, 0.14, 0.14), Color(0.30, 0.25, 0.14))
 
 
 func _pot(parent: Node3D, pos: Vector3) -> void:
@@ -769,7 +788,7 @@ func _build_windows() -> void:
 	_window(r, Vector3(-17.99, 1.75, 1.0), 90.0, Vector2(2.4, 1.3), true)
 	_moon_stripes(r, Vector3(-17.6, 0.0, 1.0), 2.4)
 	# Ánh sáng lạnh sát cửa sổ để vùng này ngả xanh, đối lập với ánh đèn vàng.
-	_light(r, Vector3(-16.3, 1.9, 1.0), moon_color, 0.3, 6.5)
+	_light(r, Vector3(-16.3, 1.9, 1.0), moon_color, 0.1, 6.5)
 	# Nhà bếp: cửa sổ nhỏ trên tường Bắc, giữa bếp và tủ lạnh.
 	_window(r, Vector3(2.7, 1.9, -8.99), 0.0, Vector2(1.0, 0.9), false)
 
@@ -783,7 +802,7 @@ func _window(parent: Node3D, pos: Vector3, facing: float, size: Vector2, blinds:
 	parent.add_child(win)
 	var frame := wood_dark_color.darkened(0.25)
 	var t := 0.1
-	_box(win, Vector3(0, 0, 0.01), Vector3(size.x, size.y, 0.02), moon_color.darkened(0.2), false, 1.1)
+	_box(win, Vector3(0, 0, 0.01), Vector3(size.x, size.y, 0.02), moon_color.darkened(0.2), false, 0.55)
 	_box(win, Vector3(0, size.y / 2.0 + t / 2.0, 0.05), Vector3(size.x + t * 2.0, t, 0.1), frame)
 	_box(win, Vector3(0, -size.y / 2.0 - t / 2.0, 0.05), Vector3(size.x + t * 2.0, t, 0.1), frame)
 	_box(win, Vector3(-size.x / 2.0 - t / 2.0, 0, 0.05), Vector3(t, size.y, 0.1), frame)
@@ -811,7 +830,7 @@ func _moon_stripes(parent: Node3D, origin: Vector3, width: float) -> void:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.albedo_color = Color(moon_color, 0.42 - i * 0.07)
+		mat.albedo_color = Color(moon_color, 0.2 - i * 0.034)
 		mat.disable_receive_shadows = true
 		var m := BoxMesh.new()
 		m.size = Vector3(0.3, 0.01, width)
@@ -861,21 +880,21 @@ func _evidence_marker(parent: Node3D, pos: Vector3, label: String) -> void:
 	root.position = pos
 	root.rotation_degrees.y = 45.0
 	parent.add_child(root)
-	_contact_shadow(root, Vector3.ZERO, Vector2(0.7, 0.7), 0.4)
+	_contact_shadow(root, Vector3.ZERO, Vector2(0.32, 0.32), 0.4)
 	var m := PrismMesh.new()
-	m.size = Vector3(0.5, 0.62, 0.28)
-	var mi := _mesh_node(root, m, Color(0.98, 0.78, 0.12), Vector3(0, 0.31, 0), 0.25)
+	m.size = Vector3(0.22, 0.30, 0.13)
+	var mi := _mesh_node(root, m, Color(0.98, 0.78, 0.12), Vector3(0, 0.15, 0), 0.25)
 	mi.name = "Tent"
 	var l := Label3D.new()
 	l.text = label
 	l.font = load("res://art/fonts/BlackOpsOne-Regular.ttf") as Font
 	l.font_size = 64
-	l.pixel_size = 0.0065
-	l.outline_size = 14
+	l.pixel_size = 0.0028
+	l.outline_size = 12
 	l.modulate = Color(1.0, 0.95, 0.75)
 	l.outline_modulate = Color(0.12, 0.08, 0.05)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.position = Vector3(0, 0.98, 0)
+	l.position = Vector3(0, 0.45, 0)
 	root.add_child(l)
 
 
