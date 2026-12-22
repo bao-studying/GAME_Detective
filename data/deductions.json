@@ -22,35 +22,40 @@
 					"a": "clue_cigar_butt",
 					"b": "clue_torn_cloth",
 					"title": "Kẻ lạ trong nhà",
-					"conclusion": "Một người đàn ông lạ đã ở trong nhà: hút thuốc đắt tiền, mặc áo len xám, xức nước hoa nam. Không phải gia chủ."
+					"conclusion": "Một người đàn ông lạ đã ở trong nhà: hút thuốc đắt tiền, mặc áo len xám, xức nước hoa nam. Không phải gia chủ.",
+					"fills": [{"field": "who", "text": "Một người đàn ông lạ, không phải gia chủ: hút thuốc đắt tiền, mặc áo len xám, xức nước hoa nam."}, {"field": "what", "text": "Có kẻ lạ đột nhập vào nhà."}]
 				},
 				{
 					"id": "link_call_from_harbour",
 					"a": "clue_office_phone",
 					"b": "clue_office_drawer",
 					"title": "Cuộc gọi từ bến tàu",
-					"conclusion": "Cuộc gọi nửa đêm gọi từ khu bến tàu: tiếng còi tàu khớp với hộp diêm quán bar ở bến tàu."
+					"conclusion": "Cuộc gọi nửa đêm gọi từ khu bến tàu: tiếng còi tàu khớp với hộp diêm quán bar ở bến tàu.",
+					"fills": [{"field": "where", "text": "Cuộc gọi nửa đêm gọi từ khu bến tàu."}, {"field": "when", "text": "Nửa đêm (cuộc gọi cuối cùng)."}]
 				},
 				{
 					"id": "link_took_the_witness",
 					"a": "clue_office_safe",
 					"b": "clue_office_folder",
 					"title": "Hắn biết mình cần gì",
-					"conclusion": "Hắn dò đúng mật mã két và xé đúng trang cuối hồ sơ: mục tiêu là tên người làm chứng."
+					"conclusion": "Hắn dò đúng mật mã két và xé đúng trang cuối hồ sơ: mục tiêu là tên người làm chứng.",
+					"fills": [{"field": "how", "text": "Dò đúng mật mã két, xé đúng trang cuối của hồ sơ."}, {"field": "why", "text": "Để lấy tên người làm chứng."}]
 				},
 				{
 					"id": "link_one_hand_behind",
 					"a": "clue_office_folder",
 					"b": "clue_office_board",
 					"title": "Một bàn tay phía sau",
-					"conclusion": "Trang bị xé và mọi sợi dây đỏ dẫn về cùng một người chưa có tên: kẻ đứng sau tất cả."
+					"conclusion": "Trang bị xé và mọi sợi dây đỏ dẫn về cùng một người chưa có tên: kẻ đứng sau tất cả.",
+					"fills": [{"field": "who", "text": "Phía sau còn một kẻ chưa có tên, đứng sau tất cả."}]
 				},
 				{
 					"id": "link_regular_at_bar",
 					"a": "clue_cigar_butt",
 					"b": "clue_office_drawer",
 					"title": "Khách quen quán bar",
-					"conclusion": "Thuốc đắt tiền và hộp diêm bến tàu: kẻ lạ có thể là khách quen của quán bar ấy."
+					"conclusion": "Thuốc đắt tiền và hộp diêm bến tàu: kẻ lạ có thể là khách quen của quán bar ấy.",
+					"fills": [{"field": "where", "text": "Có thể là khách quen của một quán bar ở bến tàu."}]
 				}
 			],
 			"final": {

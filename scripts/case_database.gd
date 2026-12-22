@@ -28,3 +28,29 @@ static func clue_progress(case_data: Dictionary, found_clues: Array) -> Vector2i
 			if found_clues.has(str(entry.get("id", ""))):
 				found += 1
 	return Vector2i(found, total)
+
+
+## Sáu câu hỏi của hồ sơ vụ án: id ô, nhãn hiển thị.
+const FILE_FIELDS := [
+	["who", "AI"],
+	["when", "KHI NÀO"],
+	["where", "Ở ĐÂU"],
+	["what", "CHUYỆN GÌ"],
+	["why", "VÌ SAO"],
+	["how", "BẰNG CÁCH NÀO"],
+]
+
+
+## Các dòng đã điền cho từng ô của hồ sơ: { field_id: [text, ...] }. Ô nào chưa có suy luận thì không có khoá.
+## Mỗi suy luận đúng (nối chỉ đỏ ở bảng chứng cứ) điền các ô khai báo trong "fills" của sợi chỉ đó.
+static func filled_fields(case_id: String, deductions: Array) -> Dictionary:
+	var out := {}
+	var board := DeductionDatabase.get_case(case_id)
+	for link in board.get("links", []):
+		if not (link is Dictionary) or not deductions.has(str(link.get("id", ""))):
+			continue
+		for f in link.get("fills", []):
+			var arr: Array = out.get(str(f["field"]), [])
+			arr.append(str(f["text"]))
+			out[str(f["field"])] = arr
+	return out

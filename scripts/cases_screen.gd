@@ -24,7 +24,10 @@ var _detail_box: VBoxContainer
 var _empty_label: Label
 var _title: Label
 var _meta: Label
-var _summary: Label
+var _file_scroll: ScrollContainer
+var _file_box: VBoxContainer
+var _deductions: Array = []
+var _solved: Array = []
 var _progress: Label
 var _go: Button
 var _theme: Theme
@@ -36,8 +39,10 @@ func _ready() -> void:
 	_build_ui()
 
 
-func open(found_clues: Array) -> void:
+func open(found_clues: Array, deductions: Array = [], solved_cases: Array = []) -> void:
 	_found = found_clues
+	_deductions = deductions
+	_solved = solved_cases
 	_cases = CaseDatabase.all_cases()
 	_selected = -1
 	_refresh_list()
@@ -83,8 +88,8 @@ func _build_ui() -> void:
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.offset_left = 56
 	frame.offset_right = -56
-	frame.offset_top = 32
-	frame.offset_bottom = -32
+	frame.offset_top = 16
+	frame.offset_bottom = -16
 	frame.add_theme_stylebox_override("panel", _box(C_BG, 22, C_AMBER, 4))
 	root.add_child(frame)
 
@@ -136,7 +141,7 @@ func _build_ui() -> void:
 	body.add_child(right)
 	var rm := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		rm.add_theme_constant_override("margin_" + side, 20)
+		rm.add_theme_constant_override("margin_" + side, 14)
 	right.add_child(rm)
 
 	_empty_label = Label.new()
@@ -148,27 +153,32 @@ func _build_ui() -> void:
 	rm.add_child(_empty_label)
 
 	_detail_box = VBoxContainer.new()
-	_detail_box.add_theme_constant_override("separation", 12)
+	_detail_box.add_theme_constant_override("separation", 8)
 	rm.add_child(_detail_box)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 34)
+	_title.add_theme_font_size_override("font_size", 28)
 	_title.add_theme_color_override("font_color", C_AMBER)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_box.add_child(_title)
 	_meta = Label.new()
 	_meta.add_theme_color_override("font_color", C_DIM)
+	_meta.add_theme_font_size_override("font_size", 20)
 	_detail_box.add_child(_meta)
 	_detail_box.add_child(HSeparator.new())
-	_summary = Label.new()
-	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_summary.add_theme_color_override("font_color", C_TEXT)
-	_summary.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail_box.add_child(_summary)
+	_file_scroll = ScrollContainer.new()
+	_file_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_file_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail_box.add_child(_file_scroll)
+	_file_box = VBoxContainer.new()
+	_file_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_file_box.add_theme_constant_override("separation", 12)
+	_file_scroll.add_child(_file_box)
 	_progress = Label.new()
 	_progress.add_theme_color_override("font_color", C_TEXT)
+	_progress.add_theme_font_size_override("font_size", 20)
 	_detail_box.add_child(_progress)
 	_go = _button("Đi đến hiện trường  >", true)
-	_go.custom_minimum_size = Vector2(0, 66)
+	_go.custom_minimum_size = Vector2(0, 54)
 	_go.pressed.connect(_on_go_pressed)
 	_detail_box.add_child(_go)
 
@@ -214,11 +224,109 @@ func _show_detail() -> void:
 		return
 	var c: Dictionary = _cases[_selected]
 	_title.text = str(c.get("title", ""))
-	_meta.text = "Mã hồ sơ: %s\nTrạng thái: %s\nĐịa điểm: %s" % [c.get("code", "?"), c.get("status", ""), c.get("location", "")]
-	_summary.text = str(c.get("summary", ""))
+	var status := "Đã kết luận" if str(c.get("id", "")) in _solved else str(c.get("status", ""))
+	_meta.text = "%s  ·  %s  ·  %s" % [c.get("code", "?"), status, c.get("location", "")]
+	_build_case_file(c)
 	var p := CaseDatabase.clue_progress(c, _found)
 	_progress.text = "Manh mối đã thu thập: %d / %d" % [p.x, p.y]
 	_go.disabled = str(c.get("scene", "")).is_empty()
+
+
+## Hồ sơ vụ án: phần điền sẵn (nạn nhân, giờ phát hiện, địa chỉ, ảnh, câu chuyện ban đầu) và sáu ô câu hỏi.
+## Ô để trống ("Chưa rõ") sẽ tự điền khi người chơi nối đúng chỉ đỏ ở bảng chứng cứ.
+func _build_case_file(c: Dictionary) -> void:
+	for child in _file_box.get_children():
+		child.queue_free()
+	var info: Dictionary = c.get("file", {})
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	_file_box.add_child(top)
+	top.add_child(_victim_photo(str(info.get("victim_photo", ""))))
+	var lines := VBoxContainer.new()
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.add_theme_constant_override("separation", 6)
+	top.add_child(lines)
+	for row in [["Nạn nhân", "victim"], ["Giờ phát hiện", "found_time"], ["Địa chỉ", "address"]]:
+		var txt := str(info.get(row[1], ""))
+		lines.add_child(_info_line(row[0], txt))
+	var story := Label.new()
+	story.text = str(c.get("summary", ""))
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.add_theme_font_size_override("font_size", 17)
+	story.add_theme_color_override("font_color", C_TEXT)
+	lines.add_child(story)
+	var filled := CaseDatabase.filled_fields(str(c.get("id", "")), _deductions)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	_file_box.add_child(grid)
+	for f in CaseDatabase.FILE_FIELDS:
+		grid.add_child(_field_cell(f[1], filled.get(f[0], [])))
+
+
+func _info_line(label: String, value: String) -> Label:
+	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 18)
+	if value.is_empty():
+		l.text = "%s: chưa có thông tin" % label
+		l.add_theme_color_override("font_color", C_DIM)
+	else:
+		l.text = "%s: %s" % [label, value]
+		l.add_theme_color_override("font_color", C_TEXT)
+	return l
+
+
+func _field_cell(label: String, texts: Array) -> PanelContainer:
+	var has := not texts.is_empty()
+	var cell := PanelContainer.new()
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.custom_minimum_size = Vector2(0, 78)
+	cell.add_theme_stylebox_override("panel", _box(C_CARD_SEL if has else C_CARD, 10, C_AMBER if has else Color(0.2, 0.3, 0.36), 2 if has else 1))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	cell.add_child(v)
+	var h := Label.new()
+	h.text = label
+	h.add_theme_font_size_override("font_size", 18)
+	h.add_theme_color_override("font_color", C_AMBER if has else C_DIM)
+	v.add_child(h)
+	var body := Label.new()
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_size_override("font_size", 18)
+	if has:
+		body.text = "\n".join(texts.map(func(t): return "- " + str(t)))
+		body.add_theme_color_override("font_color", C_TEXT)
+	else:
+		body.text = "Chưa rõ"
+		body.add_theme_color_override("font_color", C_DIM)
+	v.add_child(body)
+	return cell
+
+
+func _victim_photo(path: String) -> Control:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(110, 140)
+	frame.add_theme_stylebox_override("panel", _box(Color(0.93, 0.88, 0.73), 6, Color(0.5, 0.4, 0.25), 3))
+	var tex: Texture2D = null
+	if not path.is_empty() and ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	if tex != null:
+		var r := TextureRect.new()
+		r.texture = tex
+		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		frame.add_child(r)
+	else:
+		var l := Label.new()
+		l.text = "ẢNH NẠN NHÂN\n(chưa có)"
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 18)
+		l.add_theme_color_override("font_color", Color(0.35, 0.28, 0.2))
+		frame.add_child(l)
+	return frame
 
 
 func _on_go_pressed() -> void:

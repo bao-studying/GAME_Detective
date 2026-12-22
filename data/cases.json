@@ -11,7 +11,13 @@
 			"scene": "res://scenes/locations/crime_area.tscn",
 			"start": [-12.0, 0.05, 11.6],
 			"start_yaw": 180.0,
-			"areas": ["Phòng khách", "Nhà bếp", "Sân sau", "Hiên nhà"]
+			"areas": ["Phòng khách", "Nhà bếp", "Sân sau", "Hiên nhà"],
+			"file": {
+				"victim": "",
+				"found_time": "",
+				"address": "",
+				"victim_photo": ""
+			}
 		}
 	]
 }

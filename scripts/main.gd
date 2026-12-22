@@ -144,7 +144,7 @@ func _on_use_point(action: StringName) -> void:
 		&"open_computer":
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
-			cases_screen.open(found_clues)
+			cases_screen.open(found_clues, deductions, solved_cases)
 		&"open_board":
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
