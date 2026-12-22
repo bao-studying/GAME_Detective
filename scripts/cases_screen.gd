@@ -205,11 +205,6 @@ func _build_ui() -> void:
 	_file_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_file_box.add_theme_constant_override("separation", 12)
 	_file_scroll.add_child(_file_box)
-	_progress = Label.new()
-	_progress.add_theme_color_override("font_color", C_TEXT)
-	_progress.add_theme_font_size_override("font_size", 18)
-	_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_box.add_child(_progress)
 
 
 func _refresh_list() -> void:
@@ -250,6 +245,7 @@ func _show_detail() -> void:
 	_detail_box.visible = has
 	_empty_label.visible = not has
 	_go.visible = has
+	_progress.text = ""
 	_end_day.visible = has and _state.can_end_day()
 	if not has:
 		return
@@ -261,23 +257,27 @@ func _show_detail() -> void:
 	var cid := str(c.get("id", ""))
 	var main := CaseDatabase.main_progress(cid, _state.deductions)
 	var bonus := CaseDatabase.bonus_progress(cid, _state.deductions)
-	var lines := "Hồ sơ: %d/%d ô chính  ·  ô thưởng %d/%d" % [main.x, main.y, bonus.x, bonus.y]
+	var lines := "Ngày %d  ·  Chính %d/%d  ·  Thưởng %d/%d" % [_state.day, main.x, main.y, bonus.x, bonus.y]
+	var color := C_TEXT
+	# Dòng thứ hai: kết luận, hoặc giấy triệu tập của vụ này.
+	var notes: Array[String] = []
 	if cid in _state.solved_cases:
-		lines += "  ·  ĐÃ KẾT LUẬN"
-		_progress.add_theme_color_override("font_color", C_AMBER)
+		notes.append("ĐÃ KẾT LUẬN")
+		color = C_AMBER
 	elif _state.ready_to_conclude(cid):
-		lines += "  ·  ĐỦ ĐIỀU KIỆN KẾT LUẬN (bảng chứng cứ, phím D)"
-		_progress.add_theme_color_override("font_color", C_AMBER)
-	else:
-		_progress.add_theme_color_override("font_color", C_TEXT)
-	_go.disabled = str(c.get("scene", "")).is_empty()
-	lines += "\nNgày %d" % _state.day
+		notes.append("ĐỦ ĐIỀU KIỆN KẾT LUẬN (bảng, phím D)")
+		color = C_AMBER
 	for id in _state.summons:
 		var w := InterrogationDatabase.get_witness(str(id))
-		if str(w.get("case", "")) == cid:
-			var arrival := "đang chờ ở văn phòng" if _state.is_present(str(id)) else "sẽ đến vào ngày %d" % int(_state.summons[id])
-			lines += "\nGiấy triệu tập: %s, %s." % [w.get("name", id), arrival]
+		if str(w.get("case", "")) == cid and cid not in _state.solved_cases:
+			var arrival := "đang chờ" if _state.is_present(str(id)) else "đến ngày %d" % int(_state.summons[id])
+			notes.append("%s: %s" % [w.get("name", id), arrival])
+	if not notes.is_empty():
+		lines += "\n" + "  ·  ".join(notes)
+	_progress.add_theme_color_override("font_color", color)
 	_progress.text = lines
+	_progress.tooltip_text = lines
+	_go.disabled = str(c.get("scene", "")).is_empty()
 
 
 ## Hồ sơ vụ án: phần điền sẵn (nạn nhân, giờ phát hiện, địa chỉ, ảnh, câu chuyện ban đầu) và sáu ô câu hỏi.
@@ -534,9 +534,15 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	_end_day.pressed.connect(func() -> void: end_day_requested.emit())
 	row.add_child(_end_day)
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer)
+	# Ngày, tiến độ hồ sơ, giấy triệu tập: chiếm phần trống giữa các nút và đồng hồ (tối đa hai dòng).
+	_progress = Label.new()
+	_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_progress.clip_text = true
+	_progress.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_progress.add_theme_font_size_override("font_size", 16)
+	_progress.add_theme_constant_override("line_spacing", 0)
+	row.add_child(_progress)
 	var tray := PanelContainer.new()
 	tray.add_theme_stylebox_override("panel", _angular(Color(0.06, 0.09, 0.11), Color(0.2, 0.3, 0.34), 1, 6))
 	row.add_child(tray)
