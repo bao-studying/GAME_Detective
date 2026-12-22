@@ -16,9 +16,9 @@ var tools: Array[String] = []
 var current_area: String = ""
 
 const OFFICE_SCENE := "res://scenes/locations/detective_office.tscn"
-## Hiện trường tối ở mức 70% so với trước: nâng ánh sáng môi trường từ 0,42 lên 0,6 (tối = 1 - sáng: 0,58 -> ~0,40).
+## Hiện trường tối ở mức 70% so với trước: ánh sáng môi trường hiện trường: 0,45 (đã hạ nhẹ từ 0,6; văn phòng 0,42).
 const OFFICE_AMBIENT := 0.42
-const SCENE_AMBIENT := 0.6
+const SCENE_AMBIENT := 0.45
 const OFFICE_START := Vector3(-0.4, 0.05, 3.2)
 
 var cases_screen: CasesScreen
