@@ -31,3 +31,7 @@ static func _ensure_loaded() -> void:
 	for entry in json.data.get("clues", []):
 		if entry is Dictionary and entry.has("id"):
 			_clues[str(entry["id"])] = entry
+	# Vật đối chiếu (đồ trong nhà): không vào túi, chỉ ghi lên bảng để so với vật chứng.
+	for entry in json.data.get("references", []):
+		if entry is Dictionary and entry.has("id"):
+			_clues[str(entry["id"])] = entry

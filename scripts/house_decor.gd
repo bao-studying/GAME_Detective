@@ -942,6 +942,27 @@ func _build_evidence() -> void:
 	_evidence(&"clue_office_board", "Sơ đồ dây đỏ", chart)
 	_evidence_marker(r, Vector3(14.4, 0.0, -5.8), "7")
 
+	# Vật đối chiếu: đồ trong nhà để so với vật chứng (không vào túi).
+	var pack := Vector3(-6.9, 0.64, -3.0)
+	_box(r, pack, Vector3(0.14, 0.05, 0.22), Color(0.85, 0.85, 0.82), false, 0.2)
+	_cylinder(r, pack + Vector3(0, 0, 0.35), 0.13, 0.05, steel)
+	_evidence(&"ref_cigarettes", "Thuốc của gia chủ", pack)
+
+	var coats := Vector3(-16.0, 1.5, 8.9)
+	_box(r, coats + Vector3(0, 0.45, 0), Vector3(1.6, 0.06, 0.08), wood_color)
+	for i in 3:
+		_box(r, coats + Vector3(-0.5 + i * 0.5, 0, 0), Vector3(0.38, 0.8, 0.12), Color(0.52, 0.45, 0.3) if i < 2 else Color(0.2, 0.35, 0.42))
+	_evidence(&"ref_coats", "Áo trên móc", Vector3(-16.0, 1.0, 8.5))
+
+	var tools_box := Vector3(0.6, 1.06, -8.3)
+	_box(r, tools_box, Vector3(0.55, 0.22, 0.3), Color(0.65, 0.18, 0.14))
+	_box(r, tools_box + Vector3(0, 0.14, 0), Vector3(0.3, 0.05, 0.05), steel)
+	_evidence(&"ref_toolbox", "Hộp đồ nghề", tools_box)
+
+	var index_sheet := Vector3(-9.4, 0.72, -8.2)
+	_box(r, index_sheet, Vector3(0.28, 0.012, 0.38), paper, false, 0.3)
+	_evidence(&"ref_file_index", "Mục lục hồ sơ", index_sheet)
+
 
 func _evidence(id: StringName, label: String, pos: Vector3) -> void:
 	var it := Interactable.new()

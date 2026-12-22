@@ -9,6 +9,8 @@ const MAX_EVIDENCE := 3
 
 var found_clues: Array[String] = []
 var bag := Inventory.new()
+## Vật đối chiếu đã xem (đồ trong nhà), không chiếm chỗ trong túi.
+var found_refs: Array[String] = []
 var deductions: Array[String] = []
 var solved_cases: Array[String] = []
 var visited_cases: Array[String] = []
@@ -34,6 +36,18 @@ func add_clue(id: String) -> bool:
 	found_clues.append(id)
 	bag.add(clue_item(id))
 	return true
+
+
+func add_reference(id: String) -> bool:
+	if id in found_refs:
+		return false
+	found_refs.append(id)
+	return true
+
+
+## Thẻ trên bảng đã mở chưa (vật chứng hoặc vật đối chiếu).
+func has_card(id: String) -> bool:
+	return id in found_clues or id in found_refs
 
 
 func add_deduction(id: String) -> bool:
@@ -168,7 +182,7 @@ func accuse(case_id: String, suspect_id: String, evidence: Array) -> String:
 
 func to_save() -> Dictionary:
 	return {
-		"found_clues": found_clues, "bag_clues": bag.clue_ids(), "deductions": deductions,
+		"found_clues": found_clues, "found_refs": found_refs, "bag_clues": bag.clue_ids(), "deductions": deductions,
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
 		"summons": summons, "closed_witnesses": closed_witnesses, "verdicts": verdicts, "day": day,
 	}
@@ -177,6 +191,7 @@ func to_save() -> Dictionary:
 ## Nạp vào đối tượng mới tạo. File lưu cũ thiếu khoá nào thì giữ giá trị mặc định.
 func load_save(data: Dictionary) -> void:
 	_fill(found_clues, data.get("found_clues", []))
+	_fill(found_refs, data.get("found_refs", []))
 	_fill(deductions, data.get("deductions", []))
 	_fill(solved_cases, data.get("solved_cases", []))
 	_fill(visited_cases, data.get("visited_cases", []))

@@ -4,51 +4,77 @@
 		{
 			"id": "clue_cigar_butt",
 			"name": "Tàn thuốc lá",
-			"description": "Đầu lọc còn ẩm, vứt vội gần lối ra sân sau. Hãng thuốc đắt tiền, không phải loại gia chủ hay hút.",
+			"description": "Đầu lọc còn ẩm, nằm gần lối ra sân sau. Đầu lọc màu vàng nâu, có một vòng chỉ kim nhũ.",
 			"area": "Sân sau",
 			"no": 1
 		},
 		{
 			"id": "clue_torn_cloth",
 			"name": "Mảnh vải rách",
-			"description": "Mảnh vải len xám mắc vào cạnh tủ bếp, còn vương mùi nước hoa nam.",
+			"description": "Mảnh len xám mắc ở cạnh tủ bếp, còn vương mùi nước hoa.",
 			"area": "Nhà bếp",
 			"no": 2
 		},
 		{
 			"id": "clue_office_safe",
 			"name": "Két sắt",
-			"description": "Khoá số không bị phá, nhưng quanh đĩa xoay có vết xước mới. Kẻ lạ biết mật mã hoặc đã dò rất khéo.",
+			"description": "Cửa két đóng, ổ khóa nguyên vẹn. Quanh đĩa xoay có vài vết xước mảnh như sợi tóc, còn sáng.",
 			"area": "Phòng khách",
 			"no": 3
 		},
 		{
 			"id": "clue_office_folder",
 			"name": "Tập hồ sơ vụ án",
-			"description": "Hồ sơ nhân chứng kẹp dưới tờ báo cũ. Trang cuối bị xé mất một góc.",
+			"description": "Tập hồ sơ kẹp dưới tờ báo cũ. Trang cuối chỉ còn một góc giấy dính trên gáy.",
 			"area": "Phòng khách",
 			"no": 4
 		},
 		{
 			"id": "clue_office_phone",
 			"name": "Điện thoại bàn",
-			"description": "Ống nghe còn ấm hơi tay. Cuộc gọi cuối lúc nửa đêm: chỉ nghe tiếng thở, rồi tiếng còi tàu.",
+			"description": "Ống nghe còn ấm. Máy ghi một cuộc gọi đến lúc 0 giờ: tiếng thở, rồi một hồi còi trầm và dài.",
 			"area": "Phòng khách",
 			"no": 5
 		},
 		{
 			"id": "clue_office_drawer",
 			"name": "Ngăn kéo tủ bếp",
-			"description": "Ngăn dưới không khoá, bên trong có hộp diêm của một quán bar ở bến tàu.",
+			"description": "Ngăn dưới không khóa. Bên trong có một hộp diêm in hình mỏ neo và tên một quán bar.",
 			"area": "Nhà bếp",
 			"no": 6
 		},
 		{
 			"id": "clue_office_board",
 			"name": "Sơ đồ dây đỏ",
-			"description": "Tờ sơ đồ vẽ tay: mọi đường đỏ nối các nghi phạm đều dẫn về một gương mặt chưa có tên.",
+			"description": "Tờ giấy vẽ tay: nhiều đường đỏ nối các hình người, tất cả tụ về một khuôn mặt để trống.",
 			"area": "Sân sau",
 			"no": 7
+		}
+	],
+	"references": [
+		{
+			"id": "ref_cigarettes",
+			"name": "Thuốc của gia chủ",
+			"area": "Phòng khách",
+			"description": "Bao thuốc bình dân hút dở. Đầu lọc trắng trơn. Gạt tàn cạnh đó chỉ có loại này."
+		},
+		{
+			"id": "ref_coats",
+			"name": "Áo trên móc",
+			"area": "Phòng khách",
+			"description": "Hai áo khoác kaki và một áo mưa, đều của gia chủ. Không áo nào bằng len, không áo nào rách."
+		},
+		{
+			"id": "ref_toolbox",
+			"name": "Hộp đồ nghề",
+			"area": "Nhà bếp",
+			"description": "Tua vít dẹt, kìm, búa, đều to bản và phủ bụi đều. Không món nào có đầu mảnh."
+		},
+		{
+			"id": "ref_file_index",
+			"name": "Mục lục hồ sơ",
+			"area": "Phòng khách",
+			"description": "Tờ mục lục rời. Dòng cuối: \"Trang cuối: lời khai người làm chứng, họ tên và nơi ở\"."
 		}
 	]
 }

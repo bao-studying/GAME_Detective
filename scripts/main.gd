@@ -413,6 +413,8 @@ func _update_hint() -> void:
 	var pick := _nearest_pick_up()
 	if pick != null:
 		var verb := "Nhặt" if pick.kind == Interactable.Kind.TOOL else "Thu thập"
+		if String(pick.clue_id).begins_with("ref_"):
+			verb = "Xem xét"
 		lines.append("[F] %s: %s" % [verb, pick.display_name])
 	var use := _nearest_use()
 	if use != null:
@@ -457,6 +459,11 @@ func _examine(item: Interactable) -> void:
 	if clue.is_empty():
 		push_warning("Manh mối %s chưa có trong data/clues.json" % id)
 	var clue_name := str(clue.get("name", item.display_name))
+	if id.begins_with("ref_"):
+		if progress.add_reference(id):
+			_save()
+		hud.show_message("%s: %s" % [clue_name, clue.get("description", "")], 6.0)
+		return
 	var bag := progress.bag
 	if id in progress.found_clues:
 		# Đã bỏ ra khỏi túi trước đó: nhặt lại vào túi nếu còn chỗ.

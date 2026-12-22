@@ -2,7 +2,8 @@ class_name BoardScreen
 extends CanvasLayer
 ## Bảng chứng cứ ở văn phòng (nhấn D để xem): mở rộng ra toàn màn hình, hiện tiến trình của màn đang chơi.
 ## - Mỗi vật chứng là một thẻ ghim trên bảng; chưa tìm thấy thì thẻ để trống ("?").
-## - Kéo từ thẻ này sang thẻ kia để nối chỉ đỏ: nối đúng cặp ăn khớp thì suy ra một điều, ghi vào góc "Sự thật vụ án".
+## - Đối chiếu → Chọn câu kết luận → Ghi bảng: kéo chỉ từ thẻ này sang thẻ kia; cặp ăn khớp thì mở 3–4 lựa chọn
+##   (ConclusionScreen), chọn đúng mới ghi vào góc "Sự thật vụ án". Thẻ "đối chiếu" là đồ trong nhà.
 ## - Điền đủ các ô chính thì mở nút "Kết luận vụ án": sang màn buộc tội (AccusationScreen).
 ## Dữ liệu (bố cục thẻ, các cặp hợp lệ, nghi phạm) nằm trong data/deductions.json.
 
@@ -11,11 +12,12 @@ signal deduction_confirmed(link_id: String)
 signal accuse_requested(case_id: String)
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
-const CARD_SIZE := Vector2(206, 168)
+const CARD_SIZE := Vector2(204, 166)
 const PAD_W := 320.0
 const C_WOOD := Color(0.20, 0.12, 0.07)
 const C_CORK := Color(0.50, 0.34, 0.20)
 const C_PAPER := Color(0.93, 0.88, 0.73)
+const C_REF := Color(0.80, 0.86, 0.86)
 const C_INK := Color(0.16, 0.12, 0.09)
 const C_STAMP := Color(0.62, 0.12, 0.10)
 const C_STRING := Color(0.80, 0.09, 0.09)
@@ -28,6 +30,7 @@ var case_id := "case_demo_house"
 var _data: Dictionary = {}
 var _state: CaseProgress
 
+var _conclusion: ConclusionScreen
 var _theme: Theme
 var _frame: Control
 var _board: Control
@@ -53,6 +56,9 @@ func _ready() -> void:
 	layer = 31
 	visible = false
 	_build_ui()
+	_conclusion = ConclusionScreen.new()
+	add_child(_conclusion)
+	_conclusion.answered.connect(_on_answered)
 
 
 ## Mở bảng, đọc trạng thái trực tiếp từ tiến trình vụ án.
@@ -72,6 +78,7 @@ func close(notify := true) -> void:
 	if not visible:
 		return
 	visible = false
+	_conclusion.close(false)
 	_drag_from = ""
 	if notify:
 		closed.emit()
@@ -166,7 +173,7 @@ func _build_ui() -> void:
 	_board.add_child(grain)
 
 	var hint := Label.new()
-	hint.text = "Giữ chuột kéo từ thẻ này sang thẻ kia để nối chỉ đỏ."
+	hint.text = "Bấm thẻ để đọc đủ. Kéo từ thẻ này sang thẻ kia để đối chiếu."
 	hint.add_theme_color_override("font_color", Color(0.12, 0.08, 0.05, 0.85))
 	hint.add_theme_font_size_override("font_size", 18)
 	hint.position = Vector2(18, 0)
@@ -294,7 +301,8 @@ func _rebuild_cards() -> void:
 
 
 func _make_card(id: String) -> Control:
-	var found := id in _state.found_clues
+	var found := _state.has_card(id)
+	var is_ref := id.begins_with("ref_")
 	var clue := ClueDatabase.get_clue(id)
 	var holder := Control.new()
 	holder.custom_minimum_size = CARD_SIZE
@@ -305,7 +313,7 @@ func _make_card(id: String) -> Control:
 	var card := PanelContainer.new()
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := C_PAPER if found else Color(0.17, 0.14, 0.12)
+	var bg := (C_REF if is_ref else C_PAPER) if found else Color(0.17, 0.14, 0.12)
 	var border := Color(0.55, 0.45, 0.28) if found else Color(0.34, 0.28, 0.22)
 	card.add_theme_stylebox_override("panel", _flat(bg, 4, border, 2))
 	holder.add_child(card)
@@ -321,12 +329,14 @@ func _make_card(id: String) -> Control:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(v)
 	if found:
-		v.add_child(_card_label("VẬT CHỨNG %d" % int(clue.get("no", 0)), 15, C_STAMP))
-		v.add_child(_card_label(str(clue.get("name", id)), 22, C_INK))
+		v.add_child(_card_label("ĐỐI CHIẾU" if is_ref else "VẬT CHỨNG %d" % int(clue.get("no", 0)), 15, C_STAMP))
+		var n := _card_label(str(clue.get("name", id)), 19, C_INK)
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # tên dài không làm thẻ phình ra
+		v.add_child(n)
 		v.add_child(_card_label(str(clue.get("area", "")), 15, C_INK.lightened(0.4)))
 		var d := _card_label(str(clue.get("description", "")), 15, C_INK.lightened(0.15))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.max_lines_visible = 4
+		d.max_lines_visible = 3
 		d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.add_child(d)
 	else:
@@ -409,7 +419,7 @@ func _string_input(event: InputEvent) -> void:
 		var pos: Vector2 = event.position
 		if event.pressed:
 			var id := _card_at(pos)
-			if id != "" and id in _state.found_clues:
+			if id != "" and _state.has_card(id):
 				_drag_from = id
 				_drag_pos = pos
 				_strings.queue_redraw()
@@ -417,7 +427,10 @@ func _string_input(event: InputEvent) -> void:
 			var target := _card_at(pos)
 			var from := _drag_from
 			_drag_from = ""
-			if target != "" and target != from and target in _state.found_clues:
+			if target == from:
+				var card := ClueDatabase.get_clue(from)
+				_say("%s: %s" % [card.get("name", from), card.get("description", "")], 6.0)
+			elif target != "" and _state.has_card(target):
 				_try_link(from, target)
 			_strings.queue_redraw()
 	elif event is InputEventMouseMotion and _drag_from != "":
@@ -445,17 +458,23 @@ func _try_link(a: String, b: String) -> void:
 		tw.tween_method(func(v: float) -> void:
 			_flash_alpha = v
 			_strings.queue_redraw(), 0.9, 0.0, 0.7)
-		_say("Hai vật này chưa cho thấy điều gì mới. Thử cặp khác.")
+		_say("Đối chiếu hai thứ này chưa thấy gì. Thử cặp khác.")
 		return
 	var id := str(link["id"])
 	if id in _state.deductions:
-		_say("Hai vật này đã được nối rồi.")
+		_say("Hai thứ này đã đối chiếu xong.")
 		return
+	_conclusion.open(link, ClueDatabase.get_clue(a), ClueDatabase.get_clue(b))
+
+
+## Chọn đúng câu kết luận trên màn chọn.
+func _on_answered(link: Dictionary) -> void:
+	var id := str(link["id"])
 	deduction_confirmed.emit(id)   # main ghi vào tiến trình ngay (tín hiệu đồng bộ)
 	_refresh_truth()
 	_update_progress()
 	_strings.queue_redraw()
-	_say("Suy ra: %s" % str(link.get("title", "")))
+	_say("Đã ghi bảng: %s" % str(link.get("title", "")))
 
 
 # --- Góc "Sự thật vụ án", tiến trình, kết luận --------------------------------------------------
@@ -502,19 +521,21 @@ func _update_progress() -> void:
 	var total := (_data.get("layout", {}) as Dictionary).size()
 	var got := 0
 	for id in (_data.get("layout", {}) as Dictionary):
-		if id in _state.found_clues:
+		if str(id).begins_with("ref_"):
+			total -= 1
+		elif id in _state.found_clues:
 			got += 1
 	var main := CaseDatabase.main_progress(case_id, _state.deductions)
 	_progress.text = "Vật chứng %d/%d  ·  Hồ sơ %d/%d ô chính" % [got, total, main.x, main.y]
 
 
-func _say(text: String) -> void:
+func _say(text: String, seconds := 2.6) -> void:
 	_toast.text = text
 	_toast.modulate.a = 1.0
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
 	_toast_tween = create_tween()
-	_toast_tween.tween_interval(2.6)
+	_toast_tween.tween_interval(seconds)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
 
 
