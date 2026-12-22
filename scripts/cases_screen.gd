@@ -4,6 +4,8 @@ extends CanvasLayer
 ## và nút "Đi đến hiện trường". Dựng hoàn toàn bằng code, dữ liệu lấy từ data/cases.json.
 
 signal closed
+## Bấm "Tắt máy" ở menu Start: main lưu game rồi quay về trang đầu.
+signal menu_requested
 signal travel_requested(case_data: Dictionary)
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
@@ -31,6 +33,10 @@ var _solved: Array = []
 var _progress: Label
 var _go: Button
 var _theme: Theme
+var _start_menu: PanelContainer
+var _start_btn: Button
+var _clock: Label
+var _clock_timer := 0.0
 
 
 func _ready() -> void:
@@ -47,6 +53,8 @@ func open(found_clues: Array, deductions: Array = [], solved_cases: Array = []) 
 	_selected = -1
 	_refresh_list()
 	_show_detail()
+	_start_menu.visible = false
+	_update_clock()
 	visible = true
 
 
@@ -62,7 +70,23 @@ func close(notify := true) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		close()
+		if _start_menu.visible:
+			_start_menu.visible = false
+		else:
+			close()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_clock_timer += delta
+	if _clock_timer >= 1.0:
+		_clock_timer = 0.0
+		_update_clock()
+
+
+func _update_clock() -> void:
+	_clock.text = Time.get_time_string_from_system().substr(0, 5)
 
 
 # --- Dựng giao diện -----------------------------------------------------------------
@@ -120,6 +144,7 @@ func _build_ui() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 16)
 	col.add_child(body)
+	_build_taskbar(col, root)
 
 	# Trái: danh sách vụ án.
 	var left := PanelContainer.new()
@@ -362,3 +387,88 @@ func _box(color: Color, radius: int, border := Color(0, 0, 0, 0), border_w := 0)
 	s.content_margin_top = 10
 	s.content_margin_bottom = 10
 	return s
+
+
+# --- Thanh tác vụ kiểu máy tính để bàn: nút Start (logo cửa sổ), menu Tắt máy, đồng hồ ---------
+
+func _build_taskbar(col: VBoxContainer, root: Control) -> void:
+	var bar := PanelContainer.new()
+	bar.custom_minimum_size = Vector2(0, 58)
+	var bar_style := _box(Color(0.03, 0.05, 0.07), 12, Color(C_AMBER, 0.35), 2)
+	bar_style.content_margin_top = 6
+	bar_style.content_margin_bottom = 6
+	bar.add_theme_stylebox_override("panel", bar_style)
+	col.add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	bar.add_child(row)
+
+	_start_btn = Button.new()
+	_start_btn.toggle_mode = true
+	_start_btn.custom_minimum_size = Vector2(150, 44)
+	_start_btn.text = "      Menu"
+	_start_btn.focus_mode = Control.FOCUS_NONE
+	_start_btn.add_theme_font_size_override("font_size", 24)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		_start_btn.add_theme_color_override(k, C_TEXT)
+	_start_btn.add_theme_stylebox_override("normal", _box(C_CARD, 8, Color(C_AMBER, 0.5), 2))
+	_start_btn.add_theme_stylebox_override("hover", _box(C_CARD.lightened(0.12), 8, C_AMBER, 2))
+	_start_btn.add_theme_stylebox_override("pressed", _box(C_CARD_SEL, 8, C_AMBER, 2))
+	_start_btn.add_theme_stylebox_override("hover_pressed", _box(C_CARD_SEL, 8, C_AMBER, 2))
+	_start_btn.toggled.connect(func(on: bool) -> void: _start_menu.visible = on)
+	row.add_child(_start_btn)
+	# Logo bốn ô vuông (giống ký hiệu cửa sổ) đặt chồng lên bên trái nút.
+	var logo := GridContainer.new()
+	logo.columns = 2
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo.add_theme_constant_override("h_separation", 2)
+	logo.add_theme_constant_override("v_separation", 2)
+	logo.position = Vector2(16, 11)
+	for c in [Color(1.0, 0.62, 0.2), Color(1.0, 0.82, 0.38), Color(0.9, 0.45, 0.2), Color(1.0, 0.72, 0.28)]:
+		var sq := ColorRect.new()
+		sq.color = c
+		sq.custom_minimum_size = Vector2(10, 10)
+		sq.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		logo.add_child(sq)
+	_start_btn.add_child(logo)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	_clock = Label.new()
+	_clock.add_theme_font_size_override("font_size", 24)
+	_clock.add_theme_color_override("font_color", C_DIM)
+	row.add_child(_clock)
+
+	# Menu Start mở lên phía trên nút (neo góc dưới trái khung máy tính).
+	_start_menu = PanelContainer.new()
+	_start_menu.visible = false
+	_start_menu.anchor_left = 0.0
+	_start_menu.anchor_right = 0.0
+	_start_menu.anchor_top = 1.0
+	_start_menu.anchor_bottom = 1.0
+	_start_menu.offset_left = 78.0
+	_start_menu.offset_right = 78.0 + 360.0
+	_start_menu.offset_bottom = -104.0
+	_start_menu.offset_top = -104.0 - 190.0
+	_start_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_start_menu.add_theme_stylebox_override("panel", _box(Color(0.05, 0.08, 0.11), 12, C_AMBER, 2))
+	root.add_child(_start_menu)
+	var items := VBoxContainer.new()
+	items.add_theme_constant_override("separation", 8)
+	_start_menu.add_child(items)
+	var head := Label.new()
+	head.text = "VĂN PHÒNG THÁM TỬ"
+	head.add_theme_font_size_override("font_size", 18)
+	head.add_theme_color_override("font_color", C_DIM)
+	items.add_child(head)
+	items.add_child(HSeparator.new())
+	var back := _button("Quay lại hồ sơ", false)
+	back.pressed.connect(func() -> void:
+		_start_btn.button_pressed = false)
+	items.add_child(back)
+	var off := _button("Tắt máy · Về menu chính", true)
+	off.pressed.connect(func() -> void:
+		_start_btn.button_pressed = false
+		menu_requested.emit())
+	items.add_child(off)

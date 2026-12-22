@@ -18,8 +18,8 @@ const C_PANEL := Color(0.05, 0.07, 0.10, 0.96)
 const C_TEXT := Color(0.88, 0.9, 0.86)
 const C_DIM := Color(0.6, 0.66, 0.66)
 
-@export var title_top := "VĂN PHÒNG"
-@export var title_main := "THÁM TỬ"
+@export var title_top := "THÁM VỤ"
+@export var title_main := "TỬ ÁN"
 
 var _items: VBoxContainer
 var _continue_btn: Button

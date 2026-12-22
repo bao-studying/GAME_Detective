@@ -55,6 +55,7 @@ func _ready() -> void:
 	add_child(cases_screen)
 	cases_screen.closed.connect(_on_cases_closed)
 	cases_screen.travel_requested.connect(_on_travel_requested)
+	cases_screen.menu_requested.connect(_on_menu_requested)
 	board_screen = BoardScreen.new()
 	board_screen.name = "BoardScreen"
 	add_child(board_screen)
@@ -200,6 +201,15 @@ func _on_case_solved(case_id: String) -> void:
 
 func _on_cases_closed() -> void:
 	player.set_physics_process(true)
+
+
+## "Tắt máy" ở menu Start của máy tính: lưu tiến trình rồi quay về trang đầu (Tiếp tục dùng lại file lưu).
+func _on_menu_requested() -> void:
+	if _traveling:
+		return
+	_save()
+	cases_screen.close(false)
+	_enter_menu()
 
 
 func _on_travel_requested(case_data: Dictionary) -> void:

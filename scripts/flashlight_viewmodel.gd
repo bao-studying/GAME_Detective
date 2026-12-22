@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 	if player == null or camera == null:
 		return
 	var first := camera.get_parent() is CameraRig and (camera.get_parent() as CameraRig).mode == CameraRig.Mode.FIRST
-	var want := first and player.has_flashlight and not player.is_acting_now()
+	var want := first and player.visible and player.has_flashlight and not player.is_acting_now()
 	_weight = move_toward(_weight, 1.0 if want else 0.0, delta * 5.0)
 	visible = _weight > 0.01
 	_on_weight = move_toward(_on_weight, 1.0 if player.flashlight_on else 0.0, delta * 9.0)
