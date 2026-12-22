@@ -29,9 +29,7 @@ var _title: Label
 var _meta: Label
 var _file_scroll: ScrollContainer
 var _file_box: VBoxContainer
-var _day_label: Label
 var _end_day: Button
-var _stuck := false
 var _progress: Label
 var _go: Button
 var _theme: Theme
@@ -47,9 +45,7 @@ func _ready() -> void:
 	_build_ui()
 
 
-## `stuck`: người chơi đã lâu không tiến triển, các ô chính còn trống hiện gợi ý mềm (không trừ điểm).
-func open(state: CaseProgress, stuck := false) -> void:
-	_stuck = stuck
+func open(state: CaseProgress) -> void:
 	_state = state
 	_cases = CaseDatabase.all_cases()
 	_selected = -1
@@ -139,33 +135,19 @@ func _build_ui() -> void:
 	screen.add_child(col)
 	_build_chin(case_col)
 
-	# Thanh tiêu đề giống cửa sổ phần mềm.
-	var head_bar := PanelContainer.new()
-	var head_style := _angular(Color(0.10, 0.17, 0.20), Color(C_AMBER, 0.5), 1, 6)
-	head_style.content_margin_left = 14
-	head_style.content_margin_right = 6
-	head_bar.add_theme_stylebox_override("panel", head_style)
-	col.add_child(head_bar)
-	var head := HBoxContainer.new()
-	head_bar.add_child(head)
-	var title := Label.new()
-	title.text = "HỒ SƠ VỤ ÁN  ·  VỤ ĐÃ NHẬN"
-	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", C_AMBER)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	head.add_child(title)
-	var close_btn := _flat_button("X  ĐÓNG", false)
-	close_btn.custom_minimum_size = Vector2(120, 38)
-	close_btn.pressed.connect(close)
-	head.add_child(close_btn)
-
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 16)
 	col.add_child(body)
 	_build_taskbar(col, root)
 	_add_scanlines(screen)
+	# Dấu X ở góc trên phải màn hình (thay cho thanh tiêu đề).
+	var close_btn := _flat_button("X", false)
+	close_btn.custom_minimum_size = Vector2(52, 52)
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	close_btn.pressed.connect(close)
+	screen.add_child(close_btn)
 
 	# Trái: danh sách vụ án.
 	var left := PanelContainer.new()
@@ -205,7 +187,11 @@ func _build_ui() -> void:
 	_title.add_theme_font_size_override("font_size", 28)
 	_title.add_theme_color_override("font_color", C_AMBER)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_box.add_child(_title)
+	# Chừa chỗ cho dấu X ở góc.
+	var title_wrap := MarginContainer.new()
+	title_wrap.add_theme_constant_override("margin_right", 44)
+	_detail_box.add_child(title_wrap)
+	title_wrap.add_child(_title)
 	_meta = Label.new()
 	_meta.add_theme_color_override("font_color", C_DIM)
 	_meta.add_theme_font_size_override("font_size", 20)
@@ -224,19 +210,6 @@ func _build_ui() -> void:
 	_progress.add_theme_font_size_override("font_size", 18)
 	_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_box.add_child(_progress)
-	_day_label = Label.new()
-	_day_label.add_theme_color_override("font_color", C_AMBER)
-	_day_label.add_theme_font_size_override("font_size", 18)
-	_day_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_box.add_child(_day_label)
-	_end_day = _button("Kết thúc ngày", false)
-	_end_day.custom_minimum_size = Vector2(0, 48)
-	_end_day.pressed.connect(func() -> void: end_day_requested.emit())
-	_detail_box.add_child(_end_day)
-	_go = _button("Đi đến hiện trường  >", true)
-	_go.custom_minimum_size = Vector2(0, 48)
-	_go.pressed.connect(_on_go_pressed)
-	_detail_box.add_child(_go)
 
 
 func _refresh_list() -> void:
@@ -276,6 +249,8 @@ func _show_detail() -> void:
 	var has := _selected >= 0 and _selected < _cases.size()
 	_detail_box.visible = has
 	_empty_label.visible = not has
+	_go.visible = has
+	_end_day.visible = has and _state.can_end_day()
 	if not has:
 		return
 	var c: Dictionary = _cases[_selected]
@@ -295,16 +270,14 @@ func _show_detail() -> void:
 		_progress.add_theme_color_override("font_color", C_AMBER)
 	else:
 		_progress.add_theme_color_override("font_color", C_TEXT)
-	_progress.text = lines
 	_go.disabled = str(c.get("scene", "")).is_empty()
-	var day_lines := "Ngày %d" % _state.day
+	lines += "\nNgày %d" % _state.day
 	for id in _state.summons:
 		var w := InterrogationDatabase.get_witness(str(id))
 		if str(w.get("case", "")) == cid:
 			var arrival := "đang chờ ở văn phòng" if _state.is_present(str(id)) else "sẽ đến vào ngày %d" % int(_state.summons[id])
-			day_lines += "\nGiấy triệu tập: %s, %s." % [w.get("name", id), arrival]
-	_day_label.text = day_lines
-	_end_day.visible = _state.can_end_day()
+			lines += "\nGiấy triệu tập: %s, %s." % [w.get("name", id), arrival]
+	_progress.text = lines
 
 
 ## Hồ sơ vụ án: phần điền sẵn (nạn nhân, giờ phát hiện, địa chỉ, ảnh, câu chuyện ban đầu) và sáu ô câu hỏi.
@@ -339,10 +312,7 @@ func _build_case_file(c: Dictionary) -> void:
 	var cid := str(c.get("id", ""))
 	for f in CaseDatabase.FILE_FIELDS:
 		var is_main := CaseDatabase.is_main_field(cid, str(f[0]))
-		var hint := ""
-		if _stuck and is_main and not filled.has(f[0]) and cid not in _state.solved_cases:
-			hint = CaseDatabase.hint_for_field(cid, str(f[0]), _state.found_clues, _state.deductions)
-		grid.add_child(_field_cell(f[1], filled.get(f[0], []), is_main, hint))
+		grid.add_child(_field_cell(f[1], filled.get(f[0], []), is_main))
 
 
 func _info_line(label: String, value: String) -> Label:
@@ -358,7 +328,7 @@ func _info_line(label: String, value: String) -> Label:
 	return l
 
 
-func _field_cell(label: String, texts: Array, is_main := false, hint := "") -> PanelContainer:
+func _field_cell(label: String, texts: Array, is_main := false) -> PanelContainer:
 	var has := not texts.is_empty()
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -382,13 +352,6 @@ func _field_cell(label: String, texts: Array, is_main := false, hint := "") -> P
 		body.text = "Chưa rõ"
 		body.add_theme_color_override("font_color", C_DIM)
 	v.add_child(body)
-	if not hint.is_empty():
-		var h2 := Label.new()
-		h2.text = hint
-		h2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		h2.add_theme_font_size_override("font_size", 16)
-		h2.add_theme_color_override("font_color", C_AMBER)
-		v.add_child(h2)
 	return cell
 
 
@@ -559,6 +522,17 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	_start_btn.add_theme_constant_override("h_separation", 12)
 	_start_btn.toggled.connect(func(on: bool) -> void: _start_menu.visible = on)
 	row.add_child(_start_btn)
+
+	_go = _flat_button("Đi đến hiện trường  >", true)
+	_go.custom_minimum_size = Vector2(280, 44)
+	_go.visible = false
+	_go.pressed.connect(_on_go_pressed)
+	row.add_child(_go)
+	_end_day = _flat_button("Kết thúc ngày", false)
+	_end_day.custom_minimum_size = Vector2(180, 44)
+	_end_day.visible = false
+	_end_day.pressed.connect(func() -> void: end_day_requested.emit())
+	row.add_child(_end_day)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL

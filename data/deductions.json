@@ -46,7 +46,7 @@
 					"a": "clue_office_folder",
 					"b": "clue_office_board",
 					"title": "Một bàn tay phía sau",
-					"conclusion": "Trang bị xé và mọi sợi dây đỏ dẫn về cùng một người chưa có tên: kẻ đứng sau tất cả.",
+					"conclusion": "Trang bị xé và mọi đường đỏ trên sơ đồ dẫn về cùng một người chưa có tên: kẻ đứng sau tất cả.",
 					"fills": [{"field": "who", "text": "Phía sau còn một kẻ chưa có tên, đứng sau tất cả."}]
 				},
 				{

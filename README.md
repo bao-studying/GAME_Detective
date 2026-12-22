@@ -5,7 +5,7 @@ Cốt truyện noir u tối, nét vẽ hoạt hoạ nhẹ nhàng. Mục tiêu: P
 
 > Trạng thái hiện tại: **khung dự án + không gian chính là Văn phòng thám tử** (`scenes/locations/detective_office.tscn`,
 > dựng bởi `scripts/office_decor.gd`): bàn máy chữ, bảng chứng cứ dây đỏ, tủ hồ sơ, két sắt, cửa kính "DETECTIVE RONK".
-> Nhặt đèn pin vàng cạnh cửa ra vào (phím R bật/tắt, F nhặt/thu thập), khám xét két sắt, tài liệu, điện thoại, ngăn kéo, bảng chứng cứ.
+> Nhặt đèn pin vàng cạnh cửa ra vào (phím R bật/tắt, F nhặt/thu thập), xem bảng chứng cứ. Mọi vật chứng nằm ở hiện trường, không ở văn phòng.
 > Đèn pin và bàn tay cầm đèn góc nhìn thứ nhất: `scripts/flashlight_mesh.gd` (mô hình) + `scripts/flashlight_viewmodel.gd`.
 > Căn nhà phố cũ (`scenes/locations/crime_area.tscn`) vẫn còn trong repo nhưng không còn nằm trong `main.tscn`.
 

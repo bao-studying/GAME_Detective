@@ -100,28 +100,3 @@ static func bonus_progress(case_id: String, deductions: Array) -> Vector2i:
 static func ready_to_conclude(case_id: String, deductions: Array) -> bool:
 	var p := main_progress(case_id, deductions)
 	return p.y > 0 and p.x >= p.y
-
-
-## Gợi ý mềm cho một ô chính còn trống: tìm sợi chỉ đỏ chưa nối mà điền được ô đó rồi nói người chơi thiếu gì.
-## Thiếu vật chứng thì chỉ ra khu vực của vật chứng đó; đủ vật chứng thì nhắc nối chỉ ở bảng. Không có gợi ý thì trả về "".
-static func hint_for_field(case_id: String, field_id: String, found: Array, deductions: Array) -> String:
-	var board := DeductionDatabase.get_case(case_id)
-	for link in board.get("links", []):
-		if not (link is Dictionary) or deductions.has(str(link.get("id", ""))):
-			continue
-		var fills_it := false
-		for f in link.get("fills", []):
-			if str(f.get("field", "")) == field_id:
-				fills_it = true
-		if not fills_it:
-			continue
-		for key in ["a", "b"]:
-			var clue_id := str(link.get(key, ""))
-			if found.has(clue_id):
-				continue
-			var area := str(ClueDatabase.get_clue(clue_id).get("area", ""))
-			if area == "Văn phòng thám tử" or area.is_empty():
-				return "Gợi ý: còn một vật chứng chưa tìm thấy ngay trong văn phòng."
-			return "Gợi ý: ô này cần manh mối ở %s." % area
-		return "Gợi ý: đã đủ vật chứng, thử nối chúng bằng chỉ đỏ ở bảng chứng cứ (phím D)."
-	return ""

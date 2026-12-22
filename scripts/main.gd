@@ -27,9 +27,6 @@ var inventory_screen: InventoryScreen
 var board_screen: BoardScreen
 var accusation_screen: AccusationScreen
 var interrogation_screen: InterrogationScreen
-## Thời điểm (ms) người chơi tiến triển lần cuối (nhặt vật chứng, nối suy luận); quá STUCK_HINT_MS thì máy tính hiện gợi ý mềm.
-var _last_progress_ms := 0
-const STUCK_HINT_MS := 120000
 var _location: Node
 var _traveling := false
 var _fade: ColorRect
@@ -107,7 +104,6 @@ func _ready() -> void:
 	intruder.add_to_group("usable")
 	add_child(intruder)
 
-	_last_progress_ms = Time.get_ticks_msec()
 	progress.load_save(SaveManager.load_game())
 	# File lưu cũ có thể đã đủ suy luận để triệu tập.
 	progress.issue_summons()
@@ -183,7 +179,7 @@ func _on_use_point(action: StringName) -> void:
 		&"open_computer":
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
-			cases_screen.open(progress, Time.get_ticks_msec() - _last_progress_ms >= STUCK_HINT_MS)
+			cases_screen.open(progress)
 		&"open_board":
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
@@ -199,7 +195,6 @@ func _on_use_point(action: StringName) -> void:
 
 func _on_deduction_confirmed(link_id: String) -> void:
 	if progress.add_deduction(link_id):
-		_last_progress_ms = Time.get_ticks_msec()
 		_announce_summons(progress.issue_summons())
 		_save()
 
@@ -215,7 +210,6 @@ func _on_concluded(_case_id: String, _verdict: String) -> void:
 
 
 func _on_interrogation_changed() -> void:
-	_last_progress_ms = Time.get_ticks_msec()
 	_announce_summons(progress.issue_summons())
 	_save()
 
@@ -476,7 +470,6 @@ func _examine(item: Interactable) -> void:
 	if not progress.add_clue(id):
 		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ để thu thập." % [bag.count(), Inventory.CAPACITY])
 		return
-	_last_progress_ms = Time.get_ticks_msec()
 	_save()
 	hud.show_message(tr("Tìm thấy manh mối: %s (đã cho vào túi)") % clue_name)
 

@@ -261,7 +261,6 @@ func _build_desk() -> void:
 	_box(d, Vector3(0.45, 0.815, 0.18), Vector3(0.12, 0.012, 0.12), Color(1.0, 0.88, 0.25))   # giấy ghi chú vàng
 	_cylinder(d, Vector3(0.08, 0.815, 0.05), 0.07, 0.03, Color(0.30, 0.32, 0.34))             # gạt tàn
 	# Cọc đánh số vật chứng trên mặt bàn.
-	_evidence_marker(d, Vector3(0.35, 0.8, 0.28), "4")
 
 
 ## Máy tính trên bàn: màn hình quay về phía ghế (Nam). Dùng (D / chạm) để mở danh sách vụ án đã nhận.
@@ -515,10 +514,6 @@ func _build_safe_corner() -> void:
 	_box(s, Vector3(ex + 0.05, 0.68, ez), Vector3(0.14, 0.03, 0.04), Color(0.12, 0.12, 0.12))
 	_blob(s, Vector3(ex, 0.58, ez), Vector3(0.1, 0.06, 0.1), Color(0.72, 0.12, 0.10))
 	_add_solid(s, Vector3(ex, 0.3, ez), Vector3(0.24, 0.6, 0.24))
-	# Vết đỏ trên sàn gần góc két sắt kèm cọc số 2 (chi tiết kể chuyện, không cản đường).
-	_blob(s, Vector3(-hw + 1.55, 0.016, -1.8), Vector3(0.38, 0.006, 0.22), Color(0.55, 0.08, 0.08))
-	_blob(s, Vector3(-hw + 1.7, 0.017, -1.62), Vector3(0.12, 0.006, 0.08), Color(0.62, 0.1, 0.1))
-	_evidence_marker(s, Vector3(-hw + 1.1, 0.0, -2.0), "2")
 
 
 # --- Đồ lặt vặt kể chuyện -----------------------------------------------------------------
@@ -602,11 +597,7 @@ func _build_ceiling() -> void:
 ## Manh mối khai báo trong data/clues.json.
 func _build_interactables() -> void:
 	var hw := OFFICE_W / 2.0
-	_interact(&"clue_office_safe", "Két sắt", Vector3(-hw + 0.5, 0.45, -2.7), Vector3(1.1, 1.0, 1.1))
-	_interact(&"clue_office_folder", "Tài liệu trên bàn", DESK_POS + Vector3(-0.74, 0.95, -0.04), Vector3(0.7, 0.45, 0.7))
-	_interact(&"clue_office_phone", "Điện thoại bàn", DESK_POS + Vector3(0.85, 0.92, -0.15), Vector3(0.5, 0.35, 0.5))
-	_interact(&"clue_office_drawer", "Ngăn kéo bàn", DESK_POS + Vector3(0.82, 0.4, 0.55), Vector3(0.7, 0.6, 0.45))
-	_interact(&"clue_office_board", "Bảng chứng cứ", Vector3(hw - 0.3, 1.62, -1.25), Vector3(0.6, 1.5, 2.7))
+	# Văn phòng không có vật chứng: mọi vật chứng nằm ở hiện trường (xem house_decor.gd).
 	# Nhấn D trước bảng chứng cứ để xem tiến trình của màn (bảng mở rộng toàn màn hình).
 	var board_use := UsePoint.new()
 	board_use.name = "BoardUse"
@@ -633,32 +624,7 @@ func _build_interactables() -> void:
 	cs.position = Vector3(0, 0.5, 0)
 	tool.add_child(cs)
 	add_child(tool)
-	# Dấu chân lạ chỉ hiện khi rọi đèn pin vào, gần két sắt.
-	var foot := LightReveal.new()
-	foot.display_name = "Dấu chân lạ"
-	foot.position = Vector3(-hw + 1.6, 0.0, -3.2)
-	foot.add_to_group("light_reveal")
-	var fv := SoftProp.new()
-	fv.name = "Visual"
-	fv.look = SoftProp.Look.FOOTPRINT
-	foot.add_child(fv)
-	add_child(foot)
 	# Vật nhặt/ẩn tự quản hình hiển thị của mình: không gộp mesh (gộp rồi thì không còn ẩn/xoá được).
-	for holder in [tool, foot]:
+	for holder in [tool]:
 		for n in holder.find_children("*", "MeshInstance3D", true, false):
 			n.set_meta("no_merge", true)
-
-
-func _interact(id: StringName, label: String, pos: Vector3, size: Vector3) -> void:
-	var it := Interactable.new()
-	it.clue_id = id
-	it.display_name = label
-	it.reach = 3.2
-	it.position = pos
-	it.add_to_group("interactable")
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = size
-	cs.shape = bs
-	it.add_child(cs)
-	add_child(it)

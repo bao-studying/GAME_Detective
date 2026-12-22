@@ -70,6 +70,7 @@ func _ready() -> void:
 	_build_entrance()
 	_build_switches()
 	_build_crime_scene()
+	_build_evidence()
 	_build_ceiling()
 	_start_dark()
 	_merge_static_meshes()
@@ -872,6 +873,90 @@ func _build_crime_scene() -> void:
 	# Cọc đánh số vật chứng cạnh hai manh mối đầu tiên.
 	_evidence_marker(r, Vector3(10.0, 0.0, -2.9), "1")
 	_evidence_marker(r, Vector3(-0.8, 0.0, -4.3), "2")
+
+
+## Toàn bộ vật chứng của màn: hình dáng tạm bằng khối đơn giản, kèm vùng tương tác (F hoặc chạm).
+func _build_evidence() -> void:
+	var r := Node3D.new()
+	r.name = "Evidence"
+	add_child(r)
+	var paper := Color(0.93, 0.90, 0.80)
+	var steel := Color(0.34, 0.36, 0.38)
+
+	# Sân sau: tàn thuốc cạnh cọc số 1.
+	var butt := Vector3(10.35, 0.04, -2.9)
+	_cylinder(r, butt, 0.03, 0.2, paper, false, 0.3, Vector3(0, 0, PI / 2.0))
+	_cylinder(r, butt + Vector3(0.12, 0, 0), 0.031, 0.06, Color(0.82, 0.55, 0.25), false, 0.3, Vector3(0, 0, PI / 2.0))
+	_evidence(&"clue_cigar_butt", "Tàn thuốc lá", butt)
+
+	# Nhà bếp: mảnh vải xám cạnh cọc số 2.
+	var cloth := Vector3(-0.45, 0.03, -4.3)
+	_box(r, cloth, Vector3(0.3, 0.03, 0.2), Color(0.55, 0.57, 0.6), false, 0.2)
+	_evidence(&"clue_torn_cloth", "Mảnh vải rách", cloth)
+
+	# Phòng khách: két sắt sát tường Tây, kèm dấu chân chỉ hiện khi rọi đèn pin.
+	var safe := Vector3(-17.3, 0.38, -6.8)
+	_box(r, safe, Vector3(0.7, 0.76, 0.72), steel, true)
+	_cylinder(r, safe + Vector3(0.38, 0.04, 0), 0.14, 0.03, Color(0.74, 0.72, 0.62), false, 0.0, Vector3(0, 0, PI / 2.0))
+	_evidence(&"clue_office_safe", "Két sắt", safe)
+	_evidence_marker(r, Vector3(-16.5, 0.0, -6.2), "3")
+	var foot := LightReveal.new()
+	foot.display_name = "Dấu chân lạ"
+	foot.position = Vector3(-16.2, 0.0, -7.2)
+	foot.add_to_group("light_reveal")
+	var fv := SoftProp.new()
+	fv.name = "Visual"
+	fv.look = SoftProp.Look.FOOTPRINT
+	foot.add_child(fv)
+	add_child(foot)
+	for n in foot.find_children("*", "MeshInstance3D", true, false):
+		n.set_meta("no_merge", true)
+
+	# Phòng khách: tập hồ sơ trên bàn lớn.
+	var folder := Vector3(-12.8, 0.83, -5.3)
+	_box(r, folder, Vector3(0.45, 0.05, 0.6), Color(0.78, 0.65, 0.42))
+	_box(r, folder + Vector3(0.02, 0.035, 0), Vector3(0.38, 0.015, 0.52), paper, false, 0.2)
+	_evidence(&"clue_office_folder", "Tập hồ sơ", folder)
+	_evidence_marker(r, Vector3(-13.6, 0.82, -5.3), "4")
+
+	# Phòng khách: điện thoại bàn trên tủ tivi.
+	var phone := Vector3(-7.45, 0.77, -8.25)
+	_box(r, phone, Vector3(0.3, 0.12, 0.24), Color(0.06, 0.06, 0.07))
+	_box(r, phone + Vector3(0, 0.1, -0.02), Vector3(0.36, 0.06, 0.08), Color(0.12, 0.12, 0.14))
+	_evidence(&"clue_office_phone", "Điện thoại bàn", phone)
+	_evidence_marker(r, Vector3(-7.4, 0.0, -7.5), "5")
+
+	# Nhà bếp: ngăn kéo hé mở ở quầy phía Nam, trong có hộp diêm.
+	var drawer := Vector3(1.6, 0.6, 5.72)
+	_box(r, drawer, Vector3(0.7, 0.14, 0.4), wood_color)
+	_box(r, drawer + Vector3(0, 0.1, 0), Vector3(0.18, 0.06, 0.12), Color(0.75, 0.2, 0.15), false, 0.3)
+	_evidence(&"clue_office_drawer", "Ngăn kéo tủ bếp", drawer)
+	_evidence_marker(r, Vector3(2.4, 0.0, 5.4), "6")
+
+	# Sân sau: tờ sơ đồ nối dây đỏ đặt trên thùng gỗ.
+	var chart := Vector3(15.2, 0.52, -6.4)
+	_box(r, Vector3(15.2, 0.25, -6.4), Vector3(0.8, 0.5, 0.7), wood_dark_color, true)
+	_box(r, chart, Vector3(0.6, 0.02, 0.48), paper, false, 0.3)
+	_box(r, chart + Vector3(0, 0.015, 0), Vector3(0.46, 0.008, 0.025), Color(0.8, 0.09, 0.09), false, 0.5)
+	_box(r, chart + Vector3(0.05, 0.015, 0.08), Vector3(0.025, 0.008, 0.26), Color(0.8, 0.09, 0.09), false, 0.5)
+	_evidence(&"clue_office_board", "Sơ đồ dây đỏ", chart)
+	_evidence_marker(r, Vector3(14.4, 0.0, -5.8), "7")
+
+
+func _evidence(id: StringName, label: String, pos: Vector3) -> void:
+	var it := Interactable.new()
+	it.name = String(id)
+	it.clue_id = id
+	it.display_name = label
+	it.reach = 3.2
+	it.position = pos
+	it.add_to_group("interactable")
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.0, 0.8, 1.0)
+	cs.shape = bs
+	it.add_child(cs)
+	add_child(it)
 
 
 ## Cọc vật chứng màu vàng hình chữ A kèm số nổi (luôn xoay mặt về phía camera).

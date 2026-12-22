@@ -10,6 +10,7 @@ var _fails := 0
 
 
 func _init() -> void:
+	test_every_clue_is_at_the_crime_scene()
 	test_conclude_needs_main_fields()
 	test_summons_arrive_next_day()
 	test_present_right_and_wrong_item()
@@ -32,6 +33,12 @@ func _ready_case() -> CaseProgress:
 	for id in ["link_stranger_in_house", "link_took_the_witness", "link_call_from_harbour"]:
 		p.add_deduction(id)
 	return p
+
+
+func test_every_clue_is_at_the_crime_scene() -> void:
+	var areas: Array = CaseDatabase.all_cases()[0]["areas"]
+	for id in DeductionDatabase.get_case(CASE)["layout"]:
+		check(str(ClueDatabase.get_clue(id).get("area", "")) in areas, "%s phải nằm ở hiện trường" % id)
 
 
 func test_conclude_needs_main_fields() -> void:
