@@ -58,16 +58,22 @@
 					"fills": [{"field": "where", "text": "Có thể là khách quen của một quán bar ở bến tàu."}]
 				}
 			],
-			"final": {
+			"accusation": {
 				"button": "Kết luận vụ án",
-				"question": "Kẻ lạ đột nhập là ai, và hắn muốn gì?",
-				"options": [
-					{"text": "Một người quen gia chủ, đến đòi tiền.", "correct": false},
-					{"text": "Một người từ khu bến tàu, đến xoá dấu vết của người làm chứng.", "correct": true},
-					{"text": "Một tên trộm vặt, tiện tay lấy đồ.", "correct": false}
+				"question": "Kẻ lạ đột nhập là ai?",
+				"suspects": [
+					{"id": "suspect_acquaintance", "name": "Một người quen gia chủ, đến đòi tiền"},
+					{"id": "suspect_harbour", "name": "Một người từ khu bến tàu, đến xoá dấu vết người làm chứng"},
+					{"id": "suspect_thief", "name": "Một tên trộm vặt, tiện tay lấy đồ"}
 				],
-				"wrong_text": "Chưa khớp với những gì bảng chứng cứ cho thấy. Hãy nhìn lại các sợi chỉ đỏ.",
-				"success_text": "Đúng rồi. Kẻ lạ đến từ bến tàu và đang xoá dấu vết người làm chứng. Màn 1 hoàn thành."
+				"culprit": "suspect_harbour",
+				"proof": ["clue_office_phone", "clue_office_drawer", "clue_office_folder"],
+				"min_proof": 2,
+				"endings": {
+					"full": "Đúng người, chứng cứ vững. Kẻ lạ đến từ bến tàu và đang xoá dấu vết người làm chứng. Màn 1 hoàn thành.",
+					"partial": "Đúng người, nhưng chứng cứ còn mỏng. Hắn bị tạm giữ, vụ án khép lại với nhiều câu hỏi bỏ ngỏ.",
+					"wrong": "Người bị buộc tội có chứng cứ ngoại phạm. Kẻ thật đã kịp rời thành phố."
+				}
 			}
 		}
 	]

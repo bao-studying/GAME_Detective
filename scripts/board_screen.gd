@@ -3,12 +3,12 @@ extends CanvasLayer
 ## Bảng chứng cứ ở văn phòng (nhấn D để xem): mở rộng ra toàn màn hình, hiện tiến trình của màn đang chơi.
 ## - Mỗi vật chứng là một thẻ ghim trên bảng; chưa tìm thấy thì thẻ để trống ("?").
 ## - Kéo từ thẻ này sang thẻ kia để nối chỉ đỏ: nối đúng cặp ăn khớp thì suy ra một điều, ghi vào góc "Sự thật vụ án".
-## - Đủ số suy luận thì mở nút "Kết luận vụ án": trả lời một câu hỏi để qua màn.
-## Dữ liệu (bố cục thẻ, các cặp hợp lệ, câu hỏi) nằm trong data/deductions.json.
+## - Điền đủ các ô chính thì mở nút "Kết luận vụ án": sang màn buộc tội (AccusationScreen).
+## Dữ liệu (bố cục thẻ, các cặp hợp lệ, nghi phạm) nằm trong data/deductions.json.
 
 signal closed
 signal deduction_confirmed(link_id: String)
-signal case_solved(case_id: String)
+signal accuse_requested(case_id: String)
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
 const CARD_SIZE := Vector2(206, 168)
@@ -26,9 +26,7 @@ const C_DIM := Color(0.62, 0.58, 0.5)
 var case_id := "case_demo_house"
 
 var _data: Dictionary = {}
-var _found: Array = []
-var _confirmed: Array = []
-var _solved := false
+var _state: CaseProgress
 
 var _theme: Theme
 var _frame: Control
@@ -43,7 +41,6 @@ var _final_btn: Button
 var _progress: Label
 var _toast: Label
 var _toast_tween: Tween
-var _quiz: Control
 var _drag_from := ""
 var _drag_pos := Vector2.ZERO
 var _flash_a := Vector2.ZERO
@@ -58,13 +55,11 @@ func _ready() -> void:
 	_build_ui()
 
 
-## Mở bảng. `found`: id vật chứng đã thu thập; `confirmed`: id các suy luận đã nối đúng; `solved`: đã kết luận vụ án.
-func open(found: Array, confirmed: Array, solved: bool, for_case := "case_demo_house") -> void:
+## Mở bảng, đọc trạng thái trực tiếp từ tiến trình vụ án.
+func open(state: CaseProgress, for_case := "case_demo_house") -> void:
 	case_id = for_case
+	_state = state
 	_data = DeductionDatabase.get_case(case_id)
-	_found = found
-	_confirmed = confirmed.duplicate()
-	_solved = solved
 	_rebuild_cards()
 	_refresh_truth()
 	_update_progress()
@@ -76,9 +71,6 @@ func open(found: Array, confirmed: Array, solved: bool, for_case := "case_demo_h
 func close(notify := true) -> void:
 	if not visible:
 		return
-	if _quiz != null:
-		_quiz.queue_free()
-		_quiz = null
 	visible = false
 	_drag_from = ""
 	if notify:
@@ -88,11 +80,7 @@ func close(notify := true) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if _quiz != null:
-			_quiz.queue_free()
-			_quiz = null
-		else:
-			close()
+		close()
 
 
 # --- Dựng giao diện ----------------------------------------------------------------------
@@ -252,7 +240,7 @@ func _build_pad() -> void:
 	_truth_box.add_child(_truth_empty)
 	_final_btn = _button("Kết luận vụ án", true)
 	_final_btn.custom_minimum_size = Vector2(0, 54)
-	_final_btn.pressed.connect(_open_quiz)
+	_final_btn.pressed.connect(func() -> void: accuse_requested.emit(case_id))
 	v.add_child(_final_btn)
 
 
@@ -306,7 +294,7 @@ func _rebuild_cards() -> void:
 
 
 func _make_card(id: String) -> Control:
-	var found := id in _found
+	var found := id in _state.found_clues
 	var clue := ClueDatabase.get_clue(id)
 	var holder := Control.new()
 	holder.custom_minimum_size = CARD_SIZE
@@ -390,7 +378,7 @@ func _link_by_pair(a: String, b: String) -> Dictionary:
 
 func _draw_strings(layer: Control) -> void:
 	for link in _data.get("links", []):
-		if str(link["id"]) not in _confirmed:
+		if str(link["id"]) not in _state.deductions:
 			continue
 		var a := str(link["a"])
 		var b := str(link["b"])
@@ -421,7 +409,7 @@ func _string_input(event: InputEvent) -> void:
 		var pos: Vector2 = event.position
 		if event.pressed:
 			var id := _card_at(pos)
-			if id != "" and id in _found:
+			if id != "" and id in _state.found_clues:
 				_drag_from = id
 				_drag_pos = pos
 				_strings.queue_redraw()
@@ -429,7 +417,7 @@ func _string_input(event: InputEvent) -> void:
 			var target := _card_at(pos)
 			var from := _drag_from
 			_drag_from = ""
-			if target != "" and target != from and target in _found:
+			if target != "" and target != from and target in _state.found_clues:
 				_try_link(from, target)
 			_strings.queue_redraw()
 	elif event is InputEventMouseMotion and _drag_from != "":
@@ -460,11 +448,10 @@ func _try_link(a: String, b: String) -> void:
 		_say("Hai vật này chưa cho thấy điều gì mới. Thử cặp khác.")
 		return
 	var id := str(link["id"])
-	if id in _confirmed:
+	if id in _state.deductions:
 		_say("Hai vật này đã được nối rồi.")
 		return
-	_confirmed.append(id)
-	deduction_confirmed.emit(id)
+	deduction_confirmed.emit(id)   # main ghi vào tiến trình ngay (tín hiệu đồng bộ)
 	_refresh_truth()
 	_update_progress()
 	_strings.queue_redraw()
@@ -478,9 +465,9 @@ func _refresh_truth() -> void:
 		if c != _truth_empty:
 			c.queue_free()
 	_truth_empty.text = str(_data.get("truth_empty", ""))
-	_truth_empty.visible = _confirmed.is_empty()
+	_truth_empty.visible = _state.deductions.is_empty() and _state.testimonies.is_empty()
 	for link in _data.get("links", []):
-		if str(link["id"]) not in _confirmed:
+		if str(link["id"]) not in _state.deductions:
 			continue
 		var l := Label.new()
 		l.text = "• " + str(link.get("conclusion", ""))
@@ -488,26 +475,36 @@ func _refresh_truth() -> void:
 		l.add_theme_font_size_override("font_size", 18)
 		l.add_theme_color_override("font_color", C_INK)
 		_truth_box.add_child(l)
-	if _solved:
+	for line in InterrogationDatabase.testimony_lines(case_id, _state.testimonies):
+		var t := Label.new()
+		t.text = "Lời khai - " + line
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.add_theme_font_size_override("font_size", 17)
+		t.add_theme_color_override("font_color", C_INK.lightened(0.15))
+		_truth_box.add_child(t)
+	var acc: Dictionary = _data.get("accusation", {})
+	var solved := case_id in _state.solved_cases
+	if solved:
+		var endings: Dictionary = acc.get("endings", {})
 		var s := Label.new()
-		s.text = str((_data.get("final", {}) as Dictionary).get("success_text", ""))
+		s.text = str(endings.get(_state.verdicts.get(case_id, "full"), ""))
 		s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		s.add_theme_font_size_override("font_size", 19)
 		s.add_theme_color_override("font_color", C_STAMP)
 		_truth_box.add_child(s)
 	_final_btn.visible = not _data.is_empty()
 	# Mở khi hồ sơ trên máy tính đã điền đủ các ô chính (Ai, Vì sao, Bằng cách nào).
-	_final_btn.disabled = _solved or not CaseDatabase.ready_to_conclude(case_id, _confirmed)
-	_final_btn.text = "Đã kết luận" if _solved else str((_data.get("final", {}) as Dictionary).get("button", "Kết luận vụ án"))
+	_final_btn.disabled = solved or not _state.ready_to_conclude(case_id)
+	_final_btn.text = "Đã kết luận" if solved else str(acc.get("button", "Kết luận vụ án"))
 
 
 func _update_progress() -> void:
 	var total := (_data.get("layout", {}) as Dictionary).size()
 	var got := 0
 	for id in (_data.get("layout", {}) as Dictionary):
-		if id in _found:
+		if id in _state.found_clues:
 			got += 1
-	var main := CaseDatabase.main_progress(case_id, _confirmed)
+	var main := CaseDatabase.main_progress(case_id, _state.deductions)
 	_progress.text = "Vật chứng %d/%d  ·  Hồ sơ %d/%d ô chính" % [got, total, main.x, main.y]
 
 
@@ -519,72 +516,6 @@ func _say(text: String) -> void:
 	_toast_tween = create_tween()
 	_toast_tween.tween_interval(2.6)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
-
-
-func _open_quiz() -> void:
-	if _quiz != null or _solved:
-		return
-	var final: Dictionary = _data.get("final", {})
-	_quiz = Control.new()
-	_quiz.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_quiz.mouse_filter = Control.MOUSE_FILTER_STOP
-	_frame.get_parent().add_child(_quiz)
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0, 0, 0, 0.6)
-	_quiz.add_child(dim)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(760, 0)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.add_theme_stylebox_override("panel", _flat(C_PAPER, 8, Color(0.55, 0.45, 0.28), 4))
-	_quiz.add_child(panel)
-	var m := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 24)
-	panel.add_child(m)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	m.add_child(v)
-	var q := Label.new()
-	q.text = str(final.get("question", ""))
-	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	q.add_theme_font_size_override("font_size", 28)
-	q.add_theme_color_override("font_color", C_STAMP)
-	v.add_child(q)
-	var feedback := Label.new()
-	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	feedback.add_theme_font_size_override("font_size", 19)
-	feedback.add_theme_color_override("font_color", C_STAMP)
-	for opt in final.get("options", []):
-		var b := _button(str(opt.get("text", "")), false)
-		b.custom_minimum_size = Vector2(0, 58)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.pressed.connect(_on_answer.bind(bool(opt.get("correct", false)), feedback))
-		v.add_child(b)
-	v.add_child(feedback)
-	var back := _button("Quay lại bảng", false)
-	back.custom_minimum_size = Vector2(0, 46)
-	back.pressed.connect(func() -> void:
-		_quiz.queue_free()
-		_quiz = null)
-	v.add_child(back)
-
-
-func _on_answer(correct: bool, feedback: Label) -> void:
-	var final: Dictionary = _data.get("final", {})
-	if not correct:
-		feedback.text = str(final.get("wrong_text", ""))
-		return
-	_solved = true
-	if _quiz != null:
-		_quiz.queue_free()
-		_quiz = null
-	_refresh_truth()
-	_say(str(final.get("success_text", "")))
-	case_solved.emit(case_id)
 
 
 # --- Tiện ích kiểu dáng -------------------------------------------------------------------------

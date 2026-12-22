@@ -7,6 +7,7 @@ signal closed
 ## Bấm "Tắt máy" ở menu Start: main lưu game rồi quay về trang đầu.
 signal menu_requested
 signal travel_requested(case_data: Dictionary)
+signal end_day_requested
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
 const C_BG := Color(0.04, 0.07, 0.10)
@@ -18,7 +19,7 @@ const C_TEXT := Color(0.86, 0.90, 0.88)
 const C_DIM := Color(0.55, 0.64, 0.66)
 
 var _cases: Array = []
-var _found: Array = []
+var _state: CaseProgress
 var _selected := -1
 var _list: VBoxContainer
 var _buttons: Array[Button] = []
@@ -28,8 +29,8 @@ var _title: Label
 var _meta: Label
 var _file_scroll: ScrollContainer
 var _file_box: VBoxContainer
-var _deductions: Array = []
-var _solved: Array = []
+var _day_label: Label
+var _end_day: Button
 var _stuck := false
 var _progress: Label
 var _go: Button
@@ -47,11 +48,9 @@ func _ready() -> void:
 
 
 ## `stuck`: người chơi đã lâu không tiến triển, các ô chính còn trống hiện gợi ý mềm (không trừ điểm).
-func open(found_clues: Array, deductions: Array = [], solved_cases: Array = [], stuck := false) -> void:
+func open(state: CaseProgress, stuck := false) -> void:
 	_stuck = stuck
-	_found = found_clues
-	_deductions = deductions
-	_solved = solved_cases
+	_state = state
 	_cases = CaseDatabase.all_cases()
 	_selected = -1
 	_refresh_list()
@@ -59,6 +58,11 @@ func open(found_clues: Array, deductions: Array = [], solved_cases: Array = [], 
 	_start_menu.visible = false
 	_update_clock()
 	visible = true
+
+
+## Vẽ lại hồ sơ đang xem (sau khi sang ngày mới).
+func refresh() -> void:
+	_show_detail()
 
 
 ## Đóng màn hình. `notify` = false khi đang chuyển cảnh (main tự xử lý việc trả quyền điều khiển).
@@ -220,6 +224,15 @@ func _build_ui() -> void:
 	_progress.add_theme_font_size_override("font_size", 18)
 	_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_box.add_child(_progress)
+	_day_label = Label.new()
+	_day_label.add_theme_color_override("font_color", C_AMBER)
+	_day_label.add_theme_font_size_override("font_size", 18)
+	_day_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_box.add_child(_day_label)
+	_end_day = _button("Kết thúc ngày", false)
+	_end_day.custom_minimum_size = Vector2(0, 48)
+	_end_day.pressed.connect(func() -> void: end_day_requested.emit())
+	_detail_box.add_child(_end_day)
 	_go = _button("Đi đến hiện trường  >", true)
 	_go.custom_minimum_size = Vector2(0, 48)
 	_go.pressed.connect(_on_go_pressed)
@@ -267,23 +280,31 @@ func _show_detail() -> void:
 		return
 	var c: Dictionary = _cases[_selected]
 	_title.text = str(c.get("title", ""))
-	var status := "Đã kết luận" if str(c.get("id", "")) in _solved else str(c.get("status", ""))
+	var status := "Đã kết luận" if str(c.get("id", "")) in _state.solved_cases else str(c.get("status", ""))
 	_meta.text = "%s  ·  %s  ·  %s" % [c.get("code", "?"), status, c.get("location", "")]
 	_build_case_file(c)
 	var cid := str(c.get("id", ""))
-	var main := CaseDatabase.main_progress(cid, _deductions)
-	var bonus := CaseDatabase.bonus_progress(cid, _deductions)
+	var main := CaseDatabase.main_progress(cid, _state.deductions)
+	var bonus := CaseDatabase.bonus_progress(cid, _state.deductions)
 	var lines := "Hồ sơ: %d/%d ô chính  ·  ô thưởng %d/%d" % [main.x, main.y, bonus.x, bonus.y]
-	if cid in _solved:
+	if cid in _state.solved_cases:
 		lines += "  ·  ĐÃ KẾT LUẬN"
 		_progress.add_theme_color_override("font_color", C_AMBER)
-	elif CaseDatabase.ready_to_conclude(cid, _deductions):
+	elif _state.ready_to_conclude(cid):
 		lines += "  ·  ĐỦ ĐIỀU KIỆN KẾT LUẬN (bảng chứng cứ, phím D)"
 		_progress.add_theme_color_override("font_color", C_AMBER)
 	else:
 		_progress.add_theme_color_override("font_color", C_TEXT)
 	_progress.text = lines
 	_go.disabled = str(c.get("scene", "")).is_empty()
+	var day_lines := "Ngày %d" % _state.day
+	for id in _state.summons:
+		var w := InterrogationDatabase.get_witness(str(id))
+		if str(w.get("case", "")) == cid:
+			var arrival := "đang chờ ở văn phòng" if _state.is_present(str(id)) else "sẽ đến vào ngày %d" % int(_state.summons[id])
+			day_lines += "\nGiấy triệu tập: %s, %s." % [w.get("name", id), arrival]
+	_day_label.text = day_lines
+	_end_day.visible = _state.can_end_day()
 
 
 ## Hồ sơ vụ án: phần điền sẵn (nạn nhân, giờ phát hiện, địa chỉ, ảnh, câu chuyện ban đầu) và sáu ô câu hỏi.
@@ -309,7 +330,7 @@ func _build_case_file(c: Dictionary) -> void:
 	story.add_theme_font_size_override("font_size", 17)
 	story.add_theme_color_override("font_color", C_TEXT)
 	lines.add_child(story)
-	var filled := CaseDatabase.filled_fields(str(c.get("id", "")), _deductions)
+	var filled := _state.filled_fields(str(c.get("id", "")))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 10)
@@ -319,8 +340,8 @@ func _build_case_file(c: Dictionary) -> void:
 	for f in CaseDatabase.FILE_FIELDS:
 		var is_main := CaseDatabase.is_main_field(cid, str(f[0]))
 		var hint := ""
-		if _stuck and is_main and not filled.has(f[0]) and cid not in _solved:
-			hint = CaseDatabase.hint_for_field(cid, str(f[0]), _found, _deductions)
+		if _stuck and is_main and not filled.has(f[0]) and cid not in _state.solved_cases:
+			hint = CaseDatabase.hint_for_field(cid, str(f[0]), _state.found_clues, _state.deductions)
 		grid.add_child(_field_cell(f[1], filled.get(f[0], []), is_main, hint))
 
 

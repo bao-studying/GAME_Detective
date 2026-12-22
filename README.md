@@ -57,3 +57,7 @@ Vào tab **Actions** → chọn lần chạy mới nhất → tải artifact `we
 Texture môi trường (`art/textures/`) và giấy sổ manh mối (`art/ui/`) do script tự vẽ, không dùng asset ngoài:
 `python3 tools/make_textures.py` và `python3 tools/make_ui_art.py` (cần `numpy`, `Pillow`).
 Font Lora Bold, Patrick Hand, Xanh Mono và Black Ops One đều theo giấy phép OFL (xem `art/fonts/OFL-*.txt`).
+
+## Test logic
+
+`godot --headless --path . --import` rồi `godot --headless --path . --script tests/test_case_progress.gd` (in `OK` và thoát mã 0 là đạt).

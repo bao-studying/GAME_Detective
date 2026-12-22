@@ -1,0 +1,23 @@
+{
+	"version": 1,
+	"witnesses": [
+		{
+			"id": "witness_test_a",
+			"case": "case_demo_house",
+			"name": "Nhân chứng thử nghiệm A",
+			"summon_on": ["link_call_from_harbour"],
+			"greeting": "(Lời thử nghiệm, chờ chốt cốt truyện) Tôi nhận được giấy triệu tập. Anh cần hỏi gì?",
+			"questions": [
+				{"id": "q_where", "text": "Đêm đó anh ở đâu?", "answer": "Tôi ở nhà cả đêm.", "testimony": "testimony_a_home"}
+			],
+			"presents": [
+				{"clue": "clue_office_drawer", "testimony": "testimony_a_bar", "reply": "Hộp diêm đó... được rồi, đêm đó tôi có ghé quán bar ở bến tàu."}
+			],
+			"refuse_text": "Tôi không biết gì về thứ đó. Hôm nay tôi không nói thêm nữa.",
+			"testimonies": {
+				"testimony_a_home": "nói đã ở nhà cả đêm.",
+				"testimony_a_bar": "thừa nhận đêm đó có ghé quán bar ở bến tàu."
+			}
+		}
+	]
+}

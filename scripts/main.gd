@@ -9,7 +9,8 @@ const DIALOGUE_REOPEN_DELAY_MS := 300
 @onready var hud: Hud = $HUD
 @onready var notebook: ClueNotebook = $ClueNotebook
 
-var found_clues: Array[String] = []
+## Tiến trình vụ án (vật chứng, túi, suy luận, giấy triệu tập, lời khai, kết quả).
+var progress := CaseProgress.new()
 ## Công cụ đã nhặt (chưa lưu vào file save; định dạng save sẽ chốt ở task 09).
 var tools: Array[String] = []
 ## Tên khu vực nhân vật đang đứng (rỗng khi chưa xác định).
@@ -24,14 +25,11 @@ const OFFICE_START := Vector3(-0.4, 0.05, 3.2)
 var cases_screen: CasesScreen
 var inventory_screen: InventoryScreen
 var board_screen: BoardScreen
-## Id các sợi chỉ đỏ đã nối đúng trên bảng chứng cứ, và id các vụ đã kết luận.
-var deductions: Array[String] = []
+var accusation_screen: AccusationScreen
+var interrogation_screen: InterrogationScreen
 ## Thời điểm (ms) người chơi tiến triển lần cuối (nhặt vật chứng, nối suy luận); quá STUCK_HINT_MS thì máy tính hiện gợi ý mềm.
 var _last_progress_ms := 0
 const STUCK_HINT_MS := 120000
-var solved_cases: Array[String] = []
-## Túi đeo chéo: tối đa Inventory.CAPACITY món (đèn pin + vật chứng đã thu thập).
-var bag := Inventory.new()
 var _location: Node
 var _traveling := false
 var _fade: ColorRect
@@ -64,14 +62,25 @@ func _ready() -> void:
 	add_child(board_screen)
 	board_screen.closed.connect(_on_cases_closed)
 	board_screen.deduction_confirmed.connect(_on_deduction_confirmed)
-	board_screen.case_solved.connect(_on_case_solved)
+	board_screen.accuse_requested.connect(_on_accuse_requested)
+	accusation_screen = AccusationScreen.new()
+	accusation_screen.name = "AccusationScreen"
+	add_child(accusation_screen)
+	accusation_screen.closed.connect(_on_cases_closed)
+	accusation_screen.concluded.connect(_on_concluded)
+	interrogation_screen = InterrogationScreen.new()
+	interrogation_screen.name = "InterrogationScreen"
+	add_child(interrogation_screen)
+	interrogation_screen.closed.connect(_on_cases_closed)
+	interrogation_screen.changed.connect(_on_interrogation_changed)
+	cases_screen.end_day_requested.connect(_on_end_day)
 	inventory_screen = InventoryScreen.new()
 	inventory_screen.name = "InventoryScreen"
 	add_child(inventory_screen)
-	inventory_screen.setup(bag)
+	inventory_screen.setup(progress.bag)
 	inventory_screen.closed.connect(_on_cases_closed)
 	inventory_screen.drop_requested.connect(_on_drop_requested)
-	bag.changed.connect(func() -> void: hud.set_bag_count(bag.count(), Inventory.CAPACITY))
+	progress.bag.changed.connect(func() -> void: hud.set_bag_count(progress.bag.count(), Inventory.CAPACITY))
 	hud.bag_pressed.connect(_toggle_bag)
 	var fade_layer := CanvasLayer.new()
 	fade_layer.layer = 60
@@ -99,17 +108,10 @@ func _ready() -> void:
 	add_child(intruder)
 
 	_last_progress_ms = Time.get_ticks_msec()
-	var saved := SaveManager.load_game()
-	for clue_id in saved.get("found_clues", []):
-		found_clues.append(str(clue_id))
-	for d_id in saved.get("deductions", []):
-		deductions.append(str(d_id))
-	for c_id in saved.get("solved_cases", []):
-		solved_cases.append(str(c_id))
-	var bag_ids: Array = saved.get("bag_clues", found_clues)
-	for clue_id in bag_ids:
-		if not bag.is_full() and str(clue_id) in found_clues:
-			bag.add(_clue_item(str(clue_id)))
+	progress.load_save(SaveManager.load_game())
+	# File lưu cũ có thể đã đủ suy luận để triệu tập.
+	progress.issue_summons()
+	_refresh_visitors()
 	menu = MainMenu.new()
 	menu.name = "MainMenu"
 	add_child(menu)
@@ -140,8 +142,8 @@ func _begin_play(continuing: bool) -> void:
 	player.visible = true
 	player.set_physics_process(true)
 	hud.show()
-	if continuing and not found_clues.is_empty():
-		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % found_clues.size())
+	if continuing and not progress.found_clues.is_empty():
+		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % progress.found_clues.size())
 
 
 ## Trò chơi mới: xoá file lưu (menu đã hỏi xác nhận) rồi nạp lại cảnh để mọi trạng thái về ban đầu.
@@ -181,27 +183,74 @@ func _on_use_point(action: StringName) -> void:
 		&"open_computer":
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
-			cases_screen.open(found_clues, deductions, solved_cases, Time.get_ticks_msec() - _last_progress_ms >= STUCK_HINT_MS)
+			cases_screen.open(progress, Time.get_ticks_msec() - _last_progress_ms >= STUCK_HINT_MS)
 		&"open_board":
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
-			board_screen.open(found_clues, deductions, "case_demo_house" in solved_cases)
+			board_screen.open(progress)
 		&"return_office":
 			_change_location(OFFICE_SCENE, OFFICE_START, 180.0, "Về văn phòng thám tử", false)
+		_:
+			if String(action).begins_with(OfficeVisitor.ACTION_PREFIX):
+				player.velocity = Vector3.ZERO
+				player.set_physics_process(false)
+				interrogation_screen.open(progress, String(action).trim_prefix(OfficeVisitor.ACTION_PREFIX))
 
 
 func _on_deduction_confirmed(link_id: String) -> void:
-	if link_id not in deductions:
-		deductions.append(link_id)
+	if progress.add_deduction(link_id):
 		_last_progress_ms = Time.get_ticks_msec()
+		_announce_summons(progress.issue_summons())
 		_save()
 
 
-func _on_case_solved(case_id: String) -> void:
-	if case_id not in solved_cases:
-		solved_cases.append(case_id)
-		_save()
-		hud.show_message("Hoàn thành vụ án!", 4.0)
+func _on_accuse_requested(case_id: String) -> void:
+	board_screen.close(false)
+	accusation_screen.open(progress, case_id)
+
+
+func _on_concluded(_case_id: String, _verdict: String) -> void:
+	_save()
+	hud.show_message("Hoàn thành vụ án!", 4.0)
+
+
+func _on_interrogation_changed() -> void:
+	_last_progress_ms = Time.get_ticks_msec()
+	_announce_summons(progress.issue_summons())
+	_save()
+
+
+func _on_end_day() -> void:
+	progress.end_day()
+	_save()
+	_refresh_visitors()
+	cases_screen.refresh()
+
+
+func _announce_summons(ids: Array[String]) -> void:
+	for id in ids:
+		var w := InterrogationDatabase.get_witness(id)
+		hud.show_message("Đã gửi giấy triệu tập: %s (ngày mai có mặt)" % w.get("name", id), 4.0)
+
+
+## Đặt những người đang có mặt theo giấy triệu tập vào văn phòng (hiện trường thì không có ai).
+func _refresh_visitors() -> void:
+	for node in get_tree().get_nodes_in_group("office_visitors"):
+		for group in ["office_visitors", "usable", "use_points"]:
+			node.remove_from_group(group)
+		node.queue_free()
+	if _location == null or not is_instance_valid(_location) or _location.scene_file_path != OFFICE_SCENE:
+		return
+	var i := 0
+	for case_data in CaseDatabase.all_cases():
+		for id in progress.present_witnesses(str(case_data.get("id", ""))):
+			var visitor := OfficeVisitor.new()
+			visitor.setup(InterrogationDatabase.get_witness(id))
+			# Cạnh ghế khách phía Bắc bàn làm việc.
+			visitor.position = Vector3(1.5 + i * 1.1, 0.0, -2.25)
+			visitor.used.connect(_on_use_point)
+			_location.add_child(visitor)
+			i += 1
 
 
 func _on_cases_closed() -> void:
@@ -220,6 +269,8 @@ func _on_menu_requested() -> void:
 func _on_travel_requested(case_data: Dictionary) -> void:
 	var start_arr: Array = case_data.get("start", [0, 0.05, 0])
 	var start := Vector3(float(start_arr[0]), float(start_arr[1]), float(start_arr[2]))
+	progress.visit(str(case_data.get("id", "")))
+	_save()
 	_change_location(str(case_data.get("scene", "")), start, float(case_data.get("start_yaw", 180.0)),
 			"Đến hiện trường: %s" % case_data.get("title", ""), true)
 
@@ -263,6 +314,7 @@ func _change_location(scene_path: String, start: Vector3, yaw_deg: float, messag
 	player.reset_physics_interpolation()
 	camera_rig.snap_behind()
 	_wire_location()
+	_refresh_visitors()
 	hud.show_message(message)
 	var tw2 := create_tween()
 	tw2.tween_property(_fade, "color:a", 0.0, 0.5)
@@ -380,11 +432,11 @@ func _toggle_notebook() -> void:
 	if notebook.visible:
 		notebook.close()
 		return
-	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or board_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
-	notebook.open(found_clues)
+	notebook.open(progress.found_clues)
 
 
 func _on_notebook_closed() -> void:
@@ -411,39 +463,33 @@ func _examine(item: Interactable) -> void:
 	if clue.is_empty():
 		push_warning("Manh mối %s chưa có trong data/clues.json" % id)
 	var clue_name := str(clue.get("name", item.display_name))
-	if id in found_clues:
+	var bag := progress.bag
+	if id in progress.found_clues:
 		# Đã bỏ ra khỏi túi trước đó: nhặt lại vào túi nếu còn chỗ.
 		if not bag.has_item(id) and not bag.is_full():
-			bag.add(_clue_item(id))
+			bag.add(CaseProgress.clue_item(id))
 			_save()
 			hud.show_message("Đã bỏ lại vào túi: %s" % clue_name)
 		else:
 			hud.show_message(tr("Đã có trong sổ: %s") % clue_name)
 		return
-	if bag.is_full():
+	if not progress.add_clue(id):
 		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ để thu thập." % [bag.count(), Inventory.CAPACITY])
 		return
-	found_clues.append(id)
 	_last_progress_ms = Time.get_ticks_msec()
-	bag.add(_clue_item(id))
 	_save()
 	hud.show_message(tr("Tìm thấy manh mối: %s (đã cho vào túi)") % clue_name)
 
 
-func _clue_item(id: String) -> Dictionary:
-	var clue := ClueDatabase.get_clue(id)
-	return {"id": id, "name": str(clue.get("name", id)), "kind": "clue", "desc": str(clue.get("description", "")), "no": int(clue.get("no", 0))}
-
-
 func _save() -> void:
-	SaveManager.save_game({"found_clues": found_clues, "bag_clues": bag.clue_ids(), "deductions": deductions, "solved_cases": solved_cases})
+	SaveManager.save_game(progress.to_save())
 
 
 func _toggle_bag() -> void:
 	if inventory_screen.visible:
 		inventory_screen.close()
 		return
-	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -451,7 +497,7 @@ func _toggle_bag() -> void:
 
 
 func _on_drop_requested(item_id: String) -> void:
-	bag.remove(item_id)
+	progress.bag.remove(item_id)
 	_save()
 	hud.show_message("Đã bỏ khỏi túi. Vẫn còn ghi trong sổ tay; chạm lại vật để nhặt lại.")
 
@@ -465,13 +511,13 @@ func _talk(npc: DialogueTrigger) -> void:
 
 
 func _pick_up(tool: ToolPickup) -> void:
-	if bag.is_full():
-		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ." % [bag.count(), Inventory.CAPACITY])
+	if progress.bag.is_full():
+		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ." % [progress.bag.count(), Inventory.CAPACITY])
 		return
 	var desc := "Công cụ điều tra."
 	if tool.tool_id == &"flashlight":
 		desc = "Đèn pin cầm tay, soi sáng nơi tối và làm lộ dấu vết ẩn. Nhấn R hoặc nút Đèn pin để bật/tắt."
-	bag.add({"id": "tool_%s" % tool.tool_id, "name": tool.display_name, "kind": "tool", "desc": desc, "no": 0})
+	progress.bag.add({"id": "tool_%s" % tool.tool_id, "name": tool.display_name, "kind": "tool", "desc": desc, "no": 0})
 	player.play_pick_up(tool.global_position)
 	var id := String(tool.tool_id)
 	if id not in tools:
@@ -497,7 +543,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:
