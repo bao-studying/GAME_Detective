@@ -54,3 +54,49 @@ static func filled_fields(case_id: String, deductions: Array) -> Dictionary:
 			arr.append(str(f["text"]))
 			out[str(f["field"])] = arr
 	return out
+
+
+## Ô chính của hồ sơ (cần điền đủ mới được kết luận); ba ô còn lại là ô thưởng cho người khám xét kỹ.
+## Mỗi vụ có thể ghi đè bằng khoá "main_fields" trong data/deductions.json.
+const MAIN_FIELDS := ["who", "why", "how"]
+
+
+static func main_fields(case_id: String) -> Array:
+	var board := DeductionDatabase.get_case(case_id)
+	var arr: Array = board.get("main_fields", MAIN_FIELDS)
+	return arr
+
+
+static func is_main_field(case_id: String, field_id: String) -> bool:
+	return main_fields(case_id).has(field_id)
+
+
+## (số ô chính đã điền, tổng số ô chính).
+static func main_progress(case_id: String, deductions: Array) -> Vector2i:
+	var filled := filled_fields(case_id, deductions)
+	var mains := main_fields(case_id)
+	var done := 0
+	for f in mains:
+		if filled.has(str(f)):
+			done += 1
+	return Vector2i(done, mains.size())
+
+
+## (số ô thưởng đã điền, tổng số ô thưởng).
+static func bonus_progress(case_id: String, deductions: Array) -> Vector2i:
+	var filled := filled_fields(case_id, deductions)
+	var done := 0
+	var total := 0
+	for f in FILE_FIELDS:
+		if is_main_field(case_id, str(f[0])):
+			continue
+		total += 1
+		if filled.has(str(f[0])):
+			done += 1
+	return Vector2i(done, total)
+
+
+## Điều kiện mở màn kết luận: điền đủ các ô chính của hồ sơ.
+static func ready_to_conclude(case_id: String, deductions: Array) -> bool:
+	var p := main_progress(case_id, deductions)
+	return p.y > 0 and p.x >= p.y

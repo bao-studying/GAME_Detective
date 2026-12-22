@@ -112,18 +112,18 @@ func _build_ui() -> void:
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.offset_left = 56
 	frame.offset_right = -56
-	frame.offset_top = 16
-	frame.offset_bottom = -16
+	frame.offset_top = 8
+	frame.offset_bottom = -8
 	frame.add_theme_stylebox_override("panel", _box(C_BG, 22, C_AMBER, 4))
 	root.add_child(frame)
 
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 22)
+		margin.add_theme_constant_override("margin_" + side, 14)
 	frame.add_child(margin)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
+	col.add_theme_constant_override("separation", 8)
 	margin.add_child(col)
 
 	# Thanh tiêu đề giống cửa sổ phần mềm.
@@ -131,12 +131,12 @@ func _build_ui() -> void:
 	col.add_child(head)
 	var title := Label.new()
 	title.text = "HỒ SƠ VỤ ÁN  ·  VỤ ĐÃ NHẬN"
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", C_AMBER)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var close_btn := _button("Đóng", false)
-	close_btn.custom_minimum_size = Vector2(130, 52)
+	close_btn.custom_minimum_size = Vector2(120, 44)
 	close_btn.pressed.connect(close)
 	head.add_child(close_btn)
 
@@ -200,10 +200,11 @@ func _build_ui() -> void:
 	_file_scroll.add_child(_file_box)
 	_progress = Label.new()
 	_progress.add_theme_color_override("font_color", C_TEXT)
-	_progress.add_theme_font_size_override("font_size", 20)
+	_progress.add_theme_font_size_override("font_size", 18)
+	_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_box.add_child(_progress)
 	_go = _button("Đi đến hiện trường  >", true)
-	_go.custom_minimum_size = Vector2(0, 54)
+	_go.custom_minimum_size = Vector2(0, 48)
 	_go.pressed.connect(_on_go_pressed)
 	_detail_box.add_child(_go)
 
@@ -252,8 +253,19 @@ func _show_detail() -> void:
 	var status := "Đã kết luận" if str(c.get("id", "")) in _solved else str(c.get("status", ""))
 	_meta.text = "%s  ·  %s  ·  %s" % [c.get("code", "?"), status, c.get("location", "")]
 	_build_case_file(c)
-	var p := CaseDatabase.clue_progress(c, _found)
-	_progress.text = "Manh mối đã thu thập: %d / %d" % [p.x, p.y]
+	var cid := str(c.get("id", ""))
+	var main := CaseDatabase.main_progress(cid, _deductions)
+	var bonus := CaseDatabase.bonus_progress(cid, _deductions)
+	var lines := "Hồ sơ: %d/%d ô chính  ·  ô thưởng %d/%d" % [main.x, main.y, bonus.x, bonus.y]
+	if cid in _solved:
+		lines += "  ·  ĐÃ KẾT LUẬN"
+		_progress.add_theme_color_override("font_color", C_AMBER)
+	elif CaseDatabase.ready_to_conclude(cid, _deductions):
+		lines += "  ·  ĐỦ ĐIỀU KIỆN KẾT LUẬN (bảng chứng cứ, phím D)"
+		_progress.add_theme_color_override("font_color", C_AMBER)
+	else:
+		_progress.add_theme_color_override("font_color", C_TEXT)
+	_progress.text = lines
 	_go.disabled = str(c.get("scene", "")).is_empty()
 
 
@@ -286,8 +298,10 @@ func _build_case_file(c: Dictionary) -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	_file_box.add_child(grid)
+	var cid := str(c.get("id", ""))
 	for f in CaseDatabase.FILE_FIELDS:
-		grid.add_child(_field_cell(f[1], filled.get(f[0], [])))
+		var is_main := CaseDatabase.is_main_field(cid, str(f[0]))
+		grid.add_child(_field_cell(f[1], filled.get(f[0], []), is_main))
 
 
 func _info_line(label: String, value: String) -> Label:
@@ -303,7 +317,7 @@ func _info_line(label: String, value: String) -> Label:
 	return l
 
 
-func _field_cell(label: String, texts: Array) -> PanelContainer:
+func _field_cell(label: String, texts: Array, is_main := false) -> PanelContainer:
 	var has := not texts.is_empty()
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -313,7 +327,7 @@ func _field_cell(label: String, texts: Array) -> PanelContainer:
 	v.add_theme_constant_override("separation", 4)
 	cell.add_child(v)
 	var h := Label.new()
-	h.text = label
+	h.text = ("◆ %s  (CHÍNH)" % label) if is_main else label
 	h.add_theme_font_size_override("font_size", 18)
 	h.add_theme_color_override("font_color", C_AMBER if has else C_DIM)
 	v.add_child(h)
@@ -393,10 +407,10 @@ func _box(color: Color, radius: int, border := Color(0, 0, 0, 0), border_w := 0)
 
 func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	var bar := PanelContainer.new()
-	bar.custom_minimum_size = Vector2(0, 58)
+	bar.custom_minimum_size = Vector2(0, 50)
 	var bar_style := _box(Color(0.03, 0.05, 0.07), 12, Color(C_AMBER, 0.35), 2)
-	bar_style.content_margin_top = 6
-	bar_style.content_margin_bottom = 6
+	bar_style.content_margin_top = 4
+	bar_style.content_margin_bottom = 4
 	bar.add_theme_stylebox_override("panel", bar_style)
 	col.add_child(bar)
 	var row := HBoxContainer.new()
@@ -405,7 +419,7 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 
 	_start_btn = Button.new()
 	_start_btn.toggle_mode = true
-	_start_btn.custom_minimum_size = Vector2(150, 44)
+	_start_btn.custom_minimum_size = Vector2(140, 38)
 	_start_btn.text = "      Menu"
 	_start_btn.focus_mode = Control.FOCUS_NONE
 	_start_btn.add_theme_font_size_override("font_size", 24)
@@ -423,7 +437,7 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	logo.add_theme_constant_override("h_separation", 2)
 	logo.add_theme_constant_override("v_separation", 2)
-	logo.position = Vector2(16, 11)
+	logo.position = Vector2(14, 8)
 	for c in [Color(1.0, 0.62, 0.2), Color(1.0, 0.82, 0.38), Color(0.9, 0.45, 0.2), Color(1.0, 0.72, 0.28)]:
 		var sq := ColorRect.new()
 		sq.color = c
@@ -447,10 +461,10 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	_start_menu.anchor_right = 0.0
 	_start_menu.anchor_top = 1.0
 	_start_menu.anchor_bottom = 1.0
-	_start_menu.offset_left = 78.0
-	_start_menu.offset_right = 78.0 + 360.0
-	_start_menu.offset_bottom = -104.0
-	_start_menu.offset_top = -104.0 - 190.0
+	_start_menu.offset_left = 70.0
+	_start_menu.offset_right = 70.0 + 360.0
+	_start_menu.offset_bottom = -78.0
+	_start_menu.offset_top = -78.0 - 190.0
 	_start_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_start_menu.add_theme_stylebox_override("panel", _box(Color(0.05, 0.08, 0.11), 12, C_AMBER, 2))
 	root.add_child(_start_menu)

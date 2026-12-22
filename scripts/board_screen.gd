@@ -495,9 +495,9 @@ func _refresh_truth() -> void:
 		s.add_theme_font_size_override("font_size", 19)
 		s.add_theme_color_override("font_color", C_STAMP)
 		_truth_box.add_child(s)
-	var required := int(_data.get("required", 1))
 	_final_btn.visible = not _data.is_empty()
-	_final_btn.disabled = _solved or _confirmed.size() < required
+	# Mở khi hồ sơ trên máy tính đã điền đủ các ô chính (Ai, Vì sao, Bằng cách nào).
+	_final_btn.disabled = _solved or not CaseDatabase.ready_to_conclude(case_id, _confirmed)
 	_final_btn.text = "Đã kết luận" if _solved else str((_data.get("final", {}) as Dictionary).get("button", "Kết luận vụ án"))
 
 
@@ -507,8 +507,8 @@ func _update_progress() -> void:
 	for id in (_data.get("layout", {}) as Dictionary):
 		if id in _found:
 			got += 1
-	var required := int(_data.get("required", 1))
-	_progress.text = "Vật chứng %d/%d  ·  Suy luận %d/%d" % [got, total, mini(_confirmed.size(), required), required]
+	var main := CaseDatabase.main_progress(case_id, _confirmed)
+	_progress.text = "Vật chứng %d/%d  ·  Hồ sơ %d/%d ô chính" % [got, total, main.x, main.y]
 
 
 func _say(text: String) -> void:
