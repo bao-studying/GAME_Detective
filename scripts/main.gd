@@ -37,21 +37,14 @@ var _dialogue_ended_at: int = -DIALOGUE_REOPEN_DELAY_MS
 
 
 
-## Điện thoại / máy cảm ứng: render 3D ở 75% độ phân giải để nhẹ máy (giao diện 2D vẫn nét).
-const MOBILE_3D_SCALE := 0.75
+## Đặt true khi vừa chọn "Trò chơi mới" (cảnh nạp lại) để bỏ qua trang đầu.
+static var skip_menu := false
 
-
-func _apply_mobile_quality() -> void:
-	var touch := OS.has_feature("mobile")
-	if not touch and OS.has_feature("web"):
-		touch = bool(JavaScriptBridge.eval("(navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(pointer: coarse)').matches", true))
-	if touch:
-		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		get_viewport().scaling_3d_scale = MOBILE_3D_SCALE
+var menu: MainMenu
 
 
 func _ready() -> void:
-	_apply_mobile_quality()
+	GameSettings.apply(get_viewport())
 	player.camera_rig = camera_rig
 	camera_rig.target = player
 	camera_rig.global_position = player.global_position
@@ -112,11 +105,50 @@ func _ready() -> void:
 	for clue_id in bag_ids:
 		if not bag.is_full() and str(clue_id) in found_clues:
 			bag.add(_clue_item(str(clue_id)))
-	if not found_clues.is_empty():
-		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % found_clues.size())
+	menu = MainMenu.new()
+	menu.name = "MainMenu"
+	add_child(menu)
+	menu.continue_pressed.connect(func() -> void: _begin_play(true))
+	menu.new_game_pressed.connect(_on_menu_new_game)
+	if skip_menu:
+		skip_menu = false
+		menu.visible = false
+		_begin_play(false)
+	else:
+		_enter_menu()
 
 
 ## Nối tín hiệu cho mọi vật tương tác / vùng / điểm dùng của cảnh đang nạp (gọi lại sau mỗi lần đổi cảnh).
+## Trang đầu: nhân vật và HUD tạm ẩn, camera nhìn văn phòng từ góc cửa.
+func _enter_menu() -> void:
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(false)
+	player.visible = false
+	hud.hide()
+	camera_rig.menu_mode = true
+	menu.open()
+
+
+func _begin_play(continuing: bool) -> void:
+	menu.visible = false
+	camera_rig.end_menu()
+	player.visible = true
+	player.set_physics_process(true)
+	hud.show()
+	if continuing and not found_clues.is_empty():
+		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % found_clues.size())
+
+
+## Trò chơi mới: xoá file lưu (menu đã hỏi xác nhận) rồi nạp lại cảnh để mọi trạng thái về ban đầu.
+func _on_menu_new_game() -> void:
+	if SaveManager.has_save():
+		SaveManager.delete_save()
+		skip_menu = true
+		get_tree().reload_current_scene()
+		return
+	_begin_play(false)
+
+
 func _wire_location() -> void:
 	for node in get_tree().get_nodes_in_group("interactable"):
 		var item := node as Interactable
@@ -240,6 +272,8 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if menu != null and menu.visible:
+		return
 	if event.is_action_pressed("open_notebook"):
 		_toggle_notebook()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
@@ -447,7 +481,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:

@@ -19,12 +19,18 @@ var pov_mode: bool:
 @export var key_turn_speed: float = 2.2
 
 
+const MENU_CAM_POS := Vector3(-3.9, 1.85, 3.3)
+const MENU_CAM_TARGET := Vector3(2.0, 0.95, -1.2)
+
 var _yaw: float = 0.0
 var _looking := false
 var _look_finger := -1
 var _touch_yaw := 0.0
 var _touch_pitch := 0.0
 var _yaw_init := false
+## Trang đầu: camera đứng yên nhìn văn phòng từ góc cửa, trôi chậm.
+var menu_mode := false
+var _menu_t := 0.0
 var _pitch := 0.0
 var _cam: Camera3D
 var _iso_transform: Transform3D
@@ -47,6 +53,13 @@ func _ensure_viewmodel() -> void:
 	_cam.add_child(vm)
 	vm.setup(p, _cam)
 	p.viewmodel = vm
+
+
+## Thoát trang đầu: trả camera về chế độ chơi.
+func end_menu() -> void:
+	menu_mode = false
+	_yaw_init = false
+	_apply_mode()
 
 
 func toggle_mode() -> void:
@@ -107,6 +120,8 @@ func _apply_mode() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if menu_mode:
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
 		toggle_mode()
 		return
@@ -115,8 +130,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		_looking = event.pressed
 	elif event is InputEventMouseMotion and _looking:
-		_yaw -= event.relative.x * look_sensitivity
-		_pitch = clampf(_pitch - event.relative.y * look_sensitivity, -1.0, 1.0)
+		_yaw -= event.relative.x * look_sensitivity * GameSettings.look
+		_pitch = clampf(_pitch - event.relative.y * look_sensitivity * GameSettings.look, -1.0, 1.0)
 	elif event is InputEventScreenTouch:
 		# Chỉ một ngón ở nửa phải màn hình điều khiển góc nhìn; ngón joystick (bên trái) không bao giờ xoay camera.
 		var half := get_viewport().get_visible_rect().size.x * 0.5
@@ -128,14 +143,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == _look_finger:
 		# Gom độ xoay vào bộ đệm rồi xả dần mỗi khung hình để không bị giật cục theo từng sự kiện.
 		var rel: Vector2 = event.relative.limit_length(30.0)
-		_touch_yaw -= rel.x * touch_sensitivity
-		_touch_pitch -= rel.y * touch_sensitivity
+		_touch_yaw -= rel.x * touch_sensitivity * GameSettings.look
+		_touch_pitch -= rel.y * touch_sensitivity * GameSettings.look
 
 
 func _process(delta: float) -> void:
 	if target == null:
 		return
 	_ensure_viewmodel()
+	if menu_mode:
+		_menu_t += delta
+		_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_cam.fov = 58.0
+		_cam.global_position = MENU_CAM_POS + Vector3(sin(_menu_t * 0.15) * 0.18, 0.0, cos(_menu_t * 0.12) * 0.1)
+		_cam.look_at(MENU_CAM_TARGET, Vector3.UP)
+		return
 	var tpos := target.get_global_transform_interpolated().origin
 	if not _yaw_init:
 		_yaw_init = true
