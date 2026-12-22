@@ -607,6 +607,15 @@ func _build_interactables() -> void:
 	_interact(&"clue_office_phone", "Điện thoại bàn", DESK_POS + Vector3(0.85, 0.92, -0.15), Vector3(0.5, 0.35, 0.5))
 	_interact(&"clue_office_drawer", "Ngăn kéo bàn", DESK_POS + Vector3(0.82, 0.4, 0.55), Vector3(0.7, 0.6, 0.45))
 	_interact(&"clue_office_board", "Bảng chứng cứ", Vector3(hw - 0.3, 1.62, -1.25), Vector3(0.6, 1.5, 2.7))
+	# Nhấn D trước bảng chứng cứ để xem tiến trình của màn (bảng mở rộng toàn màn hình).
+	var board_use := UsePoint.new()
+	board_use.name = "BoardUse"
+	board_use.action = &"open_board"
+	board_use.prompt_text = "Xem bảng chứng cứ"
+	board_use.reach = 3.4
+	board_use.size = Vector3(0.6, 1.5, 2.7)
+	board_use.position = Vector3(hw - 0.3, 1.62, -1.25)
+	add_child(board_use)
 	# Đèn pin nằm trên sàn cạnh cửa ra vào (phía Nam): nhặt để dùng.
 	var tool := ToolPickup.new()
 	tool.tool_id = &"flashlight"

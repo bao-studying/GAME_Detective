@@ -1,0 +1,69 @@
+{
+	"version": 1,
+	"cases": [
+		{
+			"case": "case_demo_house",
+			"title": "Vụ án nhà phố",
+			"required": 3,
+			"truth_title": "SỰ THẬT VỤ ÁN",
+			"truth_empty": "Chưa có gì chắc chắn. Nối chỉ đỏ giữa hai vật chứng ăn khớp với nhau để ghi điều suy ra được vào đây.",
+			"layout": {
+				"clue_cigar_butt": [0.13, 0.1],
+				"clue_torn_cloth": [0.13, 0.68],
+				"clue_office_phone": [0.38, 0.1],
+				"clue_office_drawer": [0.38, 0.68],
+				"clue_office_safe": [0.63, 0.1],
+				"clue_office_folder": [0.63, 0.68],
+				"clue_office_board": [0.87, 0.4]
+			},
+			"links": [
+				{
+					"id": "link_stranger_in_house",
+					"a": "clue_cigar_butt",
+					"b": "clue_torn_cloth",
+					"title": "Kẻ lạ trong nhà",
+					"conclusion": "Một người đàn ông lạ đã ở trong nhà: hút thuốc đắt tiền, mặc áo len xám, xức nước hoa nam. Không phải gia chủ."
+				},
+				{
+					"id": "link_call_from_harbour",
+					"a": "clue_office_phone",
+					"b": "clue_office_drawer",
+					"title": "Cuộc gọi từ bến tàu",
+					"conclusion": "Cuộc gọi nửa đêm gọi từ khu bến tàu: tiếng còi tàu khớp với hộp diêm quán bar ở bến tàu."
+				},
+				{
+					"id": "link_took_the_witness",
+					"a": "clue_office_safe",
+					"b": "clue_office_folder",
+					"title": "Hắn biết mình cần gì",
+					"conclusion": "Hắn dò đúng mật mã két và xé đúng trang cuối hồ sơ: mục tiêu là tên người làm chứng."
+				},
+				{
+					"id": "link_one_hand_behind",
+					"a": "clue_office_folder",
+					"b": "clue_office_board",
+					"title": "Một bàn tay phía sau",
+					"conclusion": "Trang bị xé và mọi sợi dây đỏ dẫn về cùng một người chưa có tên: kẻ đứng sau tất cả."
+				},
+				{
+					"id": "link_regular_at_bar",
+					"a": "clue_cigar_butt",
+					"b": "clue_office_drawer",
+					"title": "Khách quen quán bar",
+					"conclusion": "Thuốc đắt tiền và hộp diêm bến tàu: kẻ lạ có thể là khách quen của quán bar ấy."
+				}
+			],
+			"final": {
+				"button": "Kết luận vụ án",
+				"question": "Kẻ lạ đột nhập là ai, và hắn muốn gì?",
+				"options": [
+					{"text": "Một người quen gia chủ, đến đòi tiền.", "correct": false},
+					{"text": "Một người từ khu bến tàu, đến xoá dấu vết của người làm chứng.", "correct": true},
+					{"text": "Một tên trộm vặt, tiện tay lấy đồ.", "correct": false}
+				],
+				"wrong_text": "Chưa khớp với những gì bảng chứng cứ cho thấy. Hãy nhìn lại các sợi chỉ đỏ.",
+				"success_text": "Đúng rồi. Kẻ lạ đến từ bến tàu và đang xoá dấu vết người làm chứng. Màn 1 hoàn thành."
+			}
+		}
+	]
+}

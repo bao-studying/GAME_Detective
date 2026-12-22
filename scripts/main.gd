@@ -23,6 +23,10 @@ const OFFICE_START := Vector3(-0.4, 0.05, 3.2)
 
 var cases_screen: CasesScreen
 var inventory_screen: InventoryScreen
+var board_screen: BoardScreen
+## Id các sợi chỉ đỏ đã nối đúng trên bảng chứng cứ, và id các vụ đã kết luận.
+var deductions: Array[String] = []
+var solved_cases: Array[String] = []
 ## Túi đeo chéo: tối đa Inventory.CAPACITY món (đèn pin + vật chứng đã thu thập).
 var bag := Inventory.new()
 var _location: Node
@@ -58,6 +62,12 @@ func _ready() -> void:
 	add_child(cases_screen)
 	cases_screen.closed.connect(_on_cases_closed)
 	cases_screen.travel_requested.connect(_on_travel_requested)
+	board_screen = BoardScreen.new()
+	board_screen.name = "BoardScreen"
+	add_child(board_screen)
+	board_screen.closed.connect(_on_cases_closed)
+	board_screen.deduction_confirmed.connect(_on_deduction_confirmed)
+	board_screen.case_solved.connect(_on_case_solved)
 	inventory_screen = InventoryScreen.new()
 	inventory_screen.name = "InventoryScreen"
 	add_child(inventory_screen)
@@ -94,6 +104,10 @@ func _ready() -> void:
 	var saved := SaveManager.load_game()
 	for clue_id in saved.get("found_clues", []):
 		found_clues.append(str(clue_id))
+	for d_id in saved.get("deductions", []):
+		deductions.append(str(d_id))
+	for c_id in saved.get("solved_cases", []):
+		solved_cases.append(str(c_id))
 	var bag_ids: Array = saved.get("bag_clues", found_clues)
 	for clue_id in bag_ids:
 		if not bag.is_full() and str(clue_id) in found_clues:
@@ -131,8 +145,25 @@ func _on_use_point(action: StringName) -> void:
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
 			cases_screen.open(found_clues)
+		&"open_board":
+			player.velocity = Vector3.ZERO
+			player.set_physics_process(false)
+			board_screen.open(found_clues, deductions, "case_demo_house" in solved_cases)
 		&"return_office":
 			_change_location(OFFICE_SCENE, OFFICE_START, 180.0, "Về văn phòng thám tử", false)
+
+
+func _on_deduction_confirmed(link_id: String) -> void:
+	if link_id not in deductions:
+		deductions.append(link_id)
+		_save()
+
+
+func _on_case_solved(case_id: String) -> void:
+	if case_id not in solved_cases:
+		solved_cases.append(case_id)
+		_save()
+		hud.show_message("Hoàn thành vụ án!", 4.0)
 
 
 func _on_cases_closed() -> void:
@@ -300,7 +331,7 @@ func _toggle_notebook() -> void:
 	if notebook.visible:
 		notebook.close()
 		return
-	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or board_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -355,14 +386,14 @@ func _clue_item(id: String) -> Dictionary:
 
 
 func _save() -> void:
-	SaveManager.save_game({"found_clues": found_clues, "bag_clues": bag.clue_ids()})
+	SaveManager.save_game({"found_clues": found_clues, "bag_clues": bag.clue_ids(), "deductions": deductions, "solved_cases": solved_cases})
 
 
 func _toggle_bag() -> void:
 	if inventory_screen.visible:
 		inventory_screen.close()
 		return
-	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -416,7 +447,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return notebook.visible or cases_screen.visible or inventory_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:
