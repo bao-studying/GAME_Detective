@@ -30,6 +30,7 @@ var _file_scroll: ScrollContainer
 var _file_box: VBoxContainer
 var _deductions: Array = []
 var _solved: Array = []
+var _stuck := false
 var _progress: Label
 var _go: Button
 var _theme: Theme
@@ -45,7 +46,9 @@ func _ready() -> void:
 	_build_ui()
 
 
-func open(found_clues: Array, deductions: Array = [], solved_cases: Array = []) -> void:
+## `stuck`: người chơi đã lâu không tiến triển, các ô chính còn trống hiện gợi ý mềm (không trừ điểm).
+func open(found_clues: Array, deductions: Array = [], solved_cases: Array = [], stuck := false) -> void:
+	_stuck = stuck
 	_found = found_clues
 	_deductions = deductions
 	_solved = solved_cases
@@ -301,7 +304,10 @@ func _build_case_file(c: Dictionary) -> void:
 	var cid := str(c.get("id", ""))
 	for f in CaseDatabase.FILE_FIELDS:
 		var is_main := CaseDatabase.is_main_field(cid, str(f[0]))
-		grid.add_child(_field_cell(f[1], filled.get(f[0], []), is_main))
+		var hint := ""
+		if _stuck and is_main and not filled.has(f[0]) and cid not in _solved:
+			hint = CaseDatabase.hint_for_field(cid, str(f[0]), _found, _deductions)
+		grid.add_child(_field_cell(f[1], filled.get(f[0], []), is_main, hint))
 
 
 func _info_line(label: String, value: String) -> Label:
@@ -317,7 +323,7 @@ func _info_line(label: String, value: String) -> Label:
 	return l
 
 
-func _field_cell(label: String, texts: Array, is_main := false) -> PanelContainer:
+func _field_cell(label: String, texts: Array, is_main := false, hint := "") -> PanelContainer:
 	var has := not texts.is_empty()
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -341,6 +347,13 @@ func _field_cell(label: String, texts: Array, is_main := false) -> PanelContaine
 		body.text = "Chưa rõ"
 		body.add_theme_color_override("font_color", C_DIM)
 	v.add_child(body)
+	if not hint.is_empty():
+		var h2 := Label.new()
+		h2.text = hint
+		h2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		h2.add_theme_font_size_override("font_size", 16)
+		h2.add_theme_color_override("font_color", C_AMBER)
+		v.add_child(h2)
 	return cell
 
 
