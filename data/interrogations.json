@@ -106,7 +106,7 @@
 				{
 					"id": "q0",
 					"text": "Hai năm qua cậu ở đâu?",
-					"answer": "Ở trọ Bình Dương, làm công nhân. Đi vì ba mẹ bắt học đại học, ngày nào trong nhà cũng cãi.",
+					"answer": "Tôi mải ăn chơi la cà với bạn bè rồi bỏ đại học. Ba mẹ bắt đi học lại, ngày nào trong nhà cũng cãi, nên tôi bỏ đi, lên Bình Dương ở trọ làm công nhân.",
 					"testimony": "testimony_heir_q0"
 				},
 				{
@@ -125,7 +125,7 @@
 			"presents": [],
 			"refuse_text": "Cái này tôi chưa thấy bao giờ.",
 			"testimonies": {
-				"testimony_heir_q0": "kể đã ở trọ Bình Dương làm công nhân suốt hai năm.",
+				"testimony_heir_q0": "kể đã bỏ đại học vì ăn chơi, cãi nhau với gia đình rồi lên Bình Dương làm công nhân hai năm.",
 				"testimony_heir_q1": "nói gia chủ buôn vật liệu xây dựng, giữ kín chuyện tiền.",
 				"testimony_heir_q2": "nói chú ruột từng nhiều lần hỏi vay tiền gia chủ."
 			},
