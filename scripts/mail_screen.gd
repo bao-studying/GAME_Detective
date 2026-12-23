@@ -85,7 +85,7 @@ func _photo(row: HBoxContainer, path: String, caption: String) -> void:
 	pic.texture = load(path)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size = Vector2(160, 220)
+	pic.custom_minimum_size = Vector2(190, 190)
 	box.add_child(pic)
 	var label := Label.new()
 	label.text = caption
