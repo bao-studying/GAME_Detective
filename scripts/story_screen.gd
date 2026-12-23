@@ -1,6 +1,6 @@
 class_name StoryScreen
 extends ModalPanel
-## Trang truyện tranh: các khung ảnh kèm lời dẫn. Tự hiện khi đạt mốc, xem lại từ máy tính.
+## Trang truyện tranh: các khung ảnh kèm lời dẫn. Tự hiện khi lần đầu đến hiện trường, xem lại từ máy tính.
 
 ## Một trang vừa được xem (main lưu game).
 signal changed
@@ -29,10 +29,10 @@ func open_list(state: CaseProgress) -> void:
 
 func _show_list() -> void:
 	_clear()
-	_text("HỒ SƠ NHÂN VẬT", 28, C_STAMP)
+	_text("CÂU CHUYỆN ĐÃ XEM", 28, C_STAMP)
 	var ids := _state.unlocked_stories()
 	if ids.is_empty():
-		_text("Chưa có trang nào. Tìm thêm vật chứng ở hiện trường.")
+		_text("Chưa có trang nào. Hãy đến hiện trường.")
 	for id in ids:
 		_button(str(StoryDatabase.get_story(id).get("title", id)), _show_story.bind(id, true))
 	_button("Đóng", close)

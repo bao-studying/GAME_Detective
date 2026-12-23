@@ -149,11 +149,11 @@ func receive_papers(witness_id: String) -> bool:
 
 # --- Trang truyện ---------------------------------------------------------------------------
 
-## Trang đã mở theo mốc (tính từ vật chứng đã tìm thấy, nên file lưu cũ cũng có).
+## Cảnh mở đầu của vụ: mở khi thám tử đã đến hiện trường.
 func unlocked_stories() -> Array[String]:
 	var out: Array[String] = []
 	for s in StoryDatabase.all_stories():
-		if str(s.get("milestone", "")) in found_clues:
+		if str(s.get("case", "")) in visited_cases:
 			out.append(str(s.get("id", "")))
 	return out
 

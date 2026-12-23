@@ -348,6 +348,18 @@ func _change_location(scene_path: String, start: Vector3, yaw_deg: float, messag
 	await tw2.finished
 	player.set_physics_process(true)
 	_traveling = false
+	if add_exit:
+		_show_opening_story()
+
+
+## Lần đầu đến hiện trường: nhân vật trò chuyện với thám tử trước khi khám xét.
+func _show_opening_story() -> void:
+	var pages := progress.unseen_stories()
+	if pages.is_empty():
+		return
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(false)
+	story_screen.open(progress, pages[0])
 
 
 func _process(delta: float) -> void:
@@ -516,11 +528,6 @@ func _examine(item: Interactable) -> void:
 		return
 	_save()
 	hud.show_message(tr("Tìm thấy manh mối: %s (đã cho vào túi)") % clue_name)
-	var pages := progress.unseen_stories()
-	if not pages.is_empty():
-		player.velocity = Vector3.ZERO
-		player.set_physics_process(false)
-		story_screen.open(progress, pages[0])
 
 
 ## Đóng trang truyện: trả quyền điều khiển, trừ khi đang xem lại từ máy tính.

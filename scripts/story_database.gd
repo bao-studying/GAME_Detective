@@ -1,6 +1,6 @@
 class_name StoryDatabase
 extends RefCounted
-## Đọc data/stories.json: trang truyện giới thiệu nhân vật, mở khi tìm thấy vật chứng "milestone".
+## Đọc data/stories.json: cảnh mở đầu dạng trang truyện, hiện khi lần đầu đến hiện trường của "case".
 ## Ảnh khung nào chưa có file thì hiện ô trống.
 
 const PATH := "res://data/stories.json"

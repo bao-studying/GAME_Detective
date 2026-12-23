@@ -539,7 +539,7 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	_mail.custom_minimum_size = Vector2(230, 44)
 	_mail.pressed.connect(func() -> void: mail_requested.emit())
 	row.add_child(_mail)
-	var people := _flat_button("Nhân vật", false)
+	var people := _flat_button("Câu chuyện", false)
 	people.custom_minimum_size = Vector2(170, 44)
 	people.pressed.connect(func() -> void: stories_requested.emit())
 	row.add_child(people)

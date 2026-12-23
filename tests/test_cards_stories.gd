@@ -38,16 +38,18 @@ func _initialize() -> void:
 	check(str(CaseProgress.card_info(t).get("description", "")) != "", "thẻ lời khai có nội dung")
 	check(str(CaseProgress.card_info("who_" + w).get("name", "")) != "", "thẻ hồ sơ có tên")
 
-	# Việc 7: trang truyện mở theo mốc vật chứng.
+	# Việc 7: cảnh mở đầu chỉ mở khi đến hiện trường, không mở khi nhặt đồ.
 	var q := CaseProgress.new()
-	check(q.unseen_stories().is_empty(), "chưa đạt mốc")
 	q.add_clue("clue_cigar_butt")
-	check(Array(q.unseen_stories()) == ["witness_brother"], "đạt mốc thì có trang mới")
-	q.see_story("witness_brother")
-	check(q.unseen_stories().is_empty() and q.unlocked_stories().size() == 1, "xem rồi vẫn xem lại được")
+	check(q.unseen_stories().is_empty(), "nhặt đồ không mở truyện")
+	q.visit("case_demo_house")
+	check(Array(q.unseen_stories()) == ["intro_case_demo_house"], "đến hiện trường thì có cảnh mở đầu")
+	q.see_story("intro_case_demo_house")
+	q.visit("case_demo_house")
+	check(q.unseen_stories().is_empty() and q.unlocked_stories().size() == 1, "chỉ hiện một lần, vẫn xem lại được")
 
 	# Lưu và tải.
-	p.see_story("witness_brother")
+	p.see_story("intro_case_demo_house")
 	var r := CaseProgress.new()
 	r.load_save(JSON.parse_string(JSON.stringify(p.to_save())))
 	check(r.profiles == p.profiles and r.pins.has(t) and r.stories_seen == p.stories_seen, "lưu/tải giữ thẻ và trang")
