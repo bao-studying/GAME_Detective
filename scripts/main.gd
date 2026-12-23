@@ -28,6 +28,7 @@ var board_screen: BoardScreen
 var accusation_screen: AccusationScreen
 var interrogation_screen: InterrogationScreen
 var petition_screen: PetitionScreen
+var grid_screen: NotebookGridScreen
 var mail_screen: MailScreen
 var story_screen: StoryScreen
 var _wait_save := 0.0
@@ -114,6 +115,14 @@ func _ready() -> void:
 	Dialogic.timeline_ended.connect(_on_dialogue_ended)
 
 	petition_screen.notebook_requested.connect(_open_notebook)
+	grid_screen = NotebookGridScreen.new()
+	grid_screen.name = "NotebookGridScreen"
+	add_child(grid_screen)
+	grid_screen.changed.connect(_save)
+	grid_screen.closed.connect(_on_cases_closed)
+	petition_screen.grid_requested.connect(func() -> void:
+		petition_screen.close(false)
+		grid_screen.open(progress))
 	hud.flashlight_pressed.connect(player.toggle_flashlight)
 	player.flashlight_toggled.connect(hud.set_flashlight_on)
 	notebook.closed.connect(_on_notebook_closed)
@@ -559,7 +568,7 @@ func _toggle_bag() -> void:
 	if inventory_screen.visible:
 		inventory_screen.close()
 		return
-	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or story_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or grid_screen.visible or story_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -613,7 +622,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or story_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or grid_screen.visible or story_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:

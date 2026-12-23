@@ -1,0 +1,18 @@
+{
+	"case": "case_demo_house",
+	"suspects": [
+		{"id": "khai", "name": "Trần Văn Khải", "short": "Khải", "summons": ["heir_real", "heir_fake"]},
+		{"id": "brother", "name": "Em trai gia chủ", "short": "Chú", "summons": ["witness_brother"]},
+		{"id": "neighbor", "name": "Hàng xóm (tạm)", "short": "H.xóm", "story": "intro_case_demo_house"}
+	],
+	"weapons": [
+		{"id": "w1", "name": "Vật gây án 1 (chưa chốt)", "short": "Vật 1"},
+		{"id": "w2", "name": "Vật gây án 2 (chưa chốt)", "short": "Vật 2"},
+		{"id": "w3", "name": "Vật gây án 3 (chưa chốt)", "short": "Vật 3"}
+	],
+	"places": [
+		{"id": "living", "name": "Phòng khách", "short": "P.khách"},
+		{"id": "kitchen", "name": "Nhà bếp", "short": "Bếp"},
+		{"id": "yard", "name": "Sân sau", "short": "Sân"}
+	]
+}

@@ -39,6 +39,10 @@ var day := 1
 var heir: Dictionary = {}
 ## Id nhân chứng -> các câu đã hỏi (để mở dần câu hỏi nối tiếp).
 var asked: Dictionary = {}
+## Sổ tay: "hàng|cột" -> "x" | "v".
+var marks: Dictionary = {}
+## Sổ tay: id người -> "suspect" | "witness" do người chơi tự phân loại.
+var roles: Dictionary = {}
 
 
 static func clue_item(id: String) -> Dictionary:
@@ -364,6 +368,33 @@ func is_question_open(witness_id: String, question: Dictionary) -> bool:
 	return after.is_empty() or has_asked(witness_id, after)
 
 
+# --- Sổ tay ---------------------------------------------------------------------------------
+
+func mark_of(key: String) -> String:
+	return str(marks.get(key, ""))
+
+
+func cycle_mark(key: String) -> String:
+	return _cycle(marks, key, ["", "x", "v"])
+
+
+func role_of(id: String) -> String:
+	return str(roles.get(id, ""))
+
+
+func cycle_role(id: String) -> String:
+	return _cycle(roles, id, ["", "suspect", "witness"])
+
+
+func _cycle(store: Dictionary, key: String, values: Array) -> String:
+	var next: String = values[(values.find(str(store.get(key, ""))) + 1) % values.size()]
+	if next.is_empty():
+		store.erase(key)
+	else:
+		store[key] = next
+	return next
+
+
 # --- Triệu tập bằng tên hãng thuốc (em trai gia chủ) ----------------------------------------
 
 func can_summon_by_brand() -> bool:
@@ -441,7 +472,7 @@ func to_save() -> Dictionary:
 		"found_clues": found_clues, "found_refs": found_refs, "pins": pins, "bag_clues": bag.clue_ids(), "deductions": deductions,
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
 		"profiles": profiles, "stories_seen": stories_seen,
-		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day, "heir": heir, "asked": asked,
+		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day, "heir": heir, "asked": asked, "marks": marks, "roles": roles,
 	}
 
 
@@ -465,6 +496,8 @@ func load_save(data: Dictionary) -> void:
 	day = int(data.get("day", 1))
 	heir = (data.get("heir", {}) as Dictionary).duplicate(true)
 	asked = (data.get("asked", {}) as Dictionary).duplicate(true)
+	marks = (data.get("marks", {}) as Dictionary).duplicate()
+	roles = (data.get("roles", {}) as Dictionary).duplicate()
 	check_heir_mail()
 	for id in data.get("bag_clues", found_clues):
 		if not bag.is_full() and str(id) in found_clues:

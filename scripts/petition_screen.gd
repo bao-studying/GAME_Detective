@@ -7,6 +7,8 @@ extends ModalPanel
 signal changed
 ## Chọn lấy sổ tay trong ngăn kéo.
 signal notebook_requested
+## Mở bảng loại trừ trong sổ tay.
+signal grid_requested
 
 var _state: CaseProgress
 
@@ -21,9 +23,17 @@ func _step_type() -> void:
 	_clear()
 	_text("NGĂN KÉO BÀN", 28, C_STAMP)
 	_text("Lấy gì?")
-	_button("Sổ tay", notebook_requested.emit)
+	_button("Sổ tay", _step_notebook)
 	_button("Đơn đề nghị triệu tập", _step_person)
 	_button("Đóng ngăn kéo", close)
+
+
+func _step_notebook() -> void:
+	_clear()
+	_text("SỔ TAY", 28, C_STAMP)
+	_button("Trang manh mối", notebook_requested.emit)
+	_button("Bảng loại trừ và phân loại", grid_requested.emit)
+	_button("Quay lại", _step_type)
 
 
 func _step_person() -> void:

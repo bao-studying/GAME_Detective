@@ -46,9 +46,12 @@ func _init() -> void:
 	check(s.is_present("heir_real") and not s.is_present("heir_fake"), "đổi người ở văn phòng")
 	check(s.heir.get("escaped", false), "cờ cho màn 2")
 
+	check(s.cycle_mark("khai|w1") == "x" and s.cycle_mark("khai|w1") == "v", "đánh ✗ rồi ✓")
+	check(s.cycle_role("khai") == "suspect", "tự phân loại")
 	var loaded := CaseProgress.new()
 	loaded.load_save(JSON.parse_string(JSON.stringify(s.to_save())))
 	check(loaded.heir.get("escaped", false) and loaded.is_present("heir_real"), "lưu/tải")
+	check(loaded.mark_of("khai|w1") == "v" and loaded.role_of("khai") == "suspect", "lưu sổ tay")
 	print("FAILED: %d" % _fails if _fails > 0 else "OK")
 	quit(1 if _fails > 0 else 0)
 
