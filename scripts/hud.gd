@@ -2,13 +2,11 @@ class_name Hud
 extends CanvasLayer
 ## Giao diện chồng lên màn chơi: thông báo ngắn và joystick ảo (chỉ hiện trên thiết bị cảm ứng).
 
-signal notebook_pressed
 signal flashlight_pressed
 signal bag_pressed
 
 @onready var joystick: VirtualJoystick = $UIRoot/Joystick
 @onready var message_label: Label = $UIRoot/MessageLabel
-@onready var notebook_button: Button = $UIRoot/NotebookButton
 @onready var flashlight_button: Button = $UIRoot/FlashlightButton
 
 var _tween: Tween
@@ -22,7 +20,6 @@ var _announced := ""
 func _ready() -> void:
 	message_label.modulate.a = 0.0
 	joystick.visible = DisplayServer.is_touchscreen_available()
-	notebook_button.pressed.connect(notebook_pressed.emit)
 	flashlight_button.pressed.connect(flashlight_pressed.emit)
 	_build_bag_button()
 	_build_idea_button()
@@ -49,8 +46,8 @@ func _build_idea_button() -> void:
 	_idea_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_idea_button.offset_left = -96
 	_idea_button.offset_right = -16
-	_idea_button.offset_top = -96
-	_idea_button.offset_bottom = -16
+	_idea_button.offset_top = -192
+	_idea_button.offset_bottom = -112
 	_idea_button.visible = false
 	_idea_button.pressed.connect(func() -> void: show_message(_idea_text, 7.0))
 	var icon := BulbIcon.new()
@@ -75,15 +72,15 @@ func set_idea(text: String) -> void:
 	_idea_button.tooltip_text = text
 
 
-## Nút túi đeo chéo (góc phải, dưới nút Sổ tay), kèm số món đang mang.
+## Nút túi đeo chéo (góc phải trên), kèm số món đang mang.
 func _build_bag_button() -> void:
 	_bag_button = Button.new()
 	_bag_button.name = "BagButton"
 	_bag_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_bag_button.offset_left = -184
 	_bag_button.offset_right = -16
-	_bag_button.offset_top = 92
-	_bag_button.offset_bottom = 156
+	_bag_button.offset_top = 16
+	_bag_button.offset_bottom = 80
 	_bag_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_bag_button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bag_button.pressed.connect(bag_pressed.emit)

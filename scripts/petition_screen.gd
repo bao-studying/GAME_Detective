@@ -5,6 +5,8 @@ extends ModalPanel
 
 ## Có đơn mới (main lưu game).
 signal changed
+## Chọn lấy sổ tay trong ngăn kéo.
+signal notebook_requested
 
 var _state: CaseProgress
 
@@ -18,7 +20,8 @@ func open(state: CaseProgress) -> void:
 func _step_type() -> void:
 	_clear()
 	_text("NGĂN KÉO BÀN", 28, C_STAMP)
-	_text("Chọn loại giấy tờ.")
+	_text("Lấy gì?")
+	_button("Sổ tay", notebook_requested.emit)
 	_button("Đơn đề nghị triệu tập", _step_person)
 	_button("Đóng ngăn kéo", close)
 

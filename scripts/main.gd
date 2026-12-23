@@ -113,7 +113,7 @@ func _ready() -> void:
 	_wire_location()
 	Dialogic.timeline_ended.connect(_on_dialogue_ended)
 
-	hud.notebook_pressed.connect(_toggle_notebook)
+	petition_screen.notebook_requested.connect(_open_notebook)
 	hud.flashlight_pressed.connect(player.toggle_flashlight)
 	player.flashlight_toggled.connect(hud.set_flashlight_on)
 	notebook.closed.connect(_on_notebook_closed)
@@ -402,9 +402,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if menu != null and menu.visible:
 		return
-	if event.is_action_pressed("open_notebook"):
-		_toggle_notebook()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
 		_toggle_bag()
 	elif event.is_action_pressed("pick_up"):
 		var item := _nearest_pick_up()
@@ -490,13 +488,9 @@ func _update_hint() -> void:
 	hud.set_hint("\n".join(lines))
 
 
-## Mở/đóng sổ manh mối (nút trên HUD hoặc phím J). Không mở khi đang hội thoại.
-func _toggle_notebook() -> void:
-	if notebook.visible:
-		notebook.close()
-		return
-	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or story_screen.visible or _traveling:
-		return
+## Sổ manh mối chỉ lấy được từ ngăn kéo bàn làm việc ở văn phòng.
+func _open_notebook() -> void:
+	petition_screen.close(false)
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
 	notebook.open(progress.found_clues)
