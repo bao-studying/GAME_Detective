@@ -79,7 +79,9 @@ func _ready() -> void:
 	petition_screen.name = "PetitionScreen"
 	add_child(petition_screen)
 	petition_screen.closed.connect(_on_cases_closed)
-	petition_screen.changed.connect(_save)
+	petition_screen.changed.connect(func() -> void:
+		_save()
+		_refresh_idea())
 	mail_screen = MailScreen.new()
 	mail_screen.name = "MailScreen"
 	cases_screen.add_child(mail_screen)
@@ -127,6 +129,7 @@ func _ready() -> void:
 
 	progress.load_save(SaveManager.load_game())
 	_refresh_visitors()
+	_refresh_idea()
 	menu = MainMenu.new()
 	menu.name = "MainMenu"
 	add_child(menu)
@@ -159,6 +162,8 @@ func _begin_play(continuing: bool) -> void:
 	hud.show()
 	if continuing and not progress.found_clues.is_empty():
 		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % progress.found_clues.size())
+	if not progress.heir.has("pick"):
+		hud.show_message("Có thư mới từ công an. Mở máy tính, vào Mail công an.", 6.0)
 
 
 ## Trò chơi mới: xoá file lưu (menu đã hỏi xác nhận) rồi nạp lại cảnh để mọi trạng thái về ban đầu.
@@ -239,7 +244,12 @@ func _on_interrogation_changed() -> void:
 func _on_mail_changed() -> void:
 	_save()
 	_refresh_visitors()
+	_refresh_idea()
 	cases_screen.refresh()
+
+
+func _refresh_idea() -> void:
+	hud.set_idea(str(HeirData.get_data().get("idea", "")) if progress.can_summon_heir() else "")
 
 
 ## Đếm giờ công an duyệt đơn (không đếm ở trang đầu).

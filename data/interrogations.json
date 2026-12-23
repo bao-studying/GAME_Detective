@@ -93,6 +93,72 @@
 			},
 			"role": "Em trai gia chủ",
 			"profile": "Người nhà của gia chủ."
+		},
+		{
+			"id": "heir_real",
+			"case": "case_demo_house",
+			"name": "Trần Minh Khang",
+			"basis": "heir_mail",
+			"hidden": true,
+			"no_papers": true,
+			"greeting": "(Lời tạm) Tôi về trễ quá rồi... Anh cần hỏi gì cứ hỏi.",
+			"questions": [
+				{
+					"id": "q0",
+					"text": "Hai năm qua cậu ở đâu?",
+					"answer": "Ở trọ Bình Dương, làm công nhân. Đi vì ba mẹ bắt học đại học, ngày nào trong nhà cũng cãi.",
+					"testimony": "testimony_heir_q0"
+				},
+				{
+					"id": "q1",
+					"text": "Ba cậu làm nghề gì?",
+					"answer": "Ba tôi buôn vật liệu xây dựng. Tiền tiết kiệm với bảo hiểm ba giữ kín lắm, ít ai biết.",
+					"testimony": "testimony_heir_q1"
+				},
+				{
+					"id": "q2",
+					"text": "Ai hay lui tới nhà?",
+					"answer": "Chú tôi. Trước lúc tôi đi, chú hỏi vay tiền nhiều lần, ba không cho.",
+					"testimony": "testimony_heir_q2"
+				}
+			],
+			"presents": [],
+			"refuse_text": "Cái này tôi chưa thấy bao giờ.",
+			"testimonies": {
+				"testimony_heir_q0": "kể đã ở trọ Bình Dương làm công nhân suốt hai năm.",
+				"testimony_heir_q1": "nói gia chủ buôn vật liệu xây dựng, giữ kín chuyện tiền.",
+				"testimony_heir_q2": "nói chú ruột từng nhiều lần hỏi vay tiền gia chủ."
+			},
+			"role": "Con trai nạn nhân",
+			"profile": "Bỏ nhà hai năm, làm công nhân ở Bình Dương."
+		},
+		{
+			"id": "heir_fake",
+			"case": "case_demo_house",
+			"name": "Trần Minh Khang",
+			"basis": "heir_mail",
+			"hidden": true,
+			"no_papers": true,
+			"greeting": "(Lời tạm) Tôi là con ông ấy. Bao giờ làm xong thủ tục nhận tiền?",
+			"questions": [
+				{
+					"id": "q0",
+					"text": "Hai năm qua cậu ở đâu?",
+					"answer": "Chuyện đó liên quan gì? Ký giấy cho tôi là được.",
+					"testimony": ""
+				},
+				{
+					"id": "q1",
+					"text": "Ba cậu làm nghề gì?",
+					"answer": "Tôi tới lấy phần của tôi, không tới để bị hỏi.",
+					"testimony": ""
+				}
+			],
+			"presents": [],
+			"refuse_text": "Không biết. Đưa tiền đây rồi tôi đi.",
+			"testimonies": {},
+			"role": "Con trai nạn nhân",
+			"profile": "Bỏ nhà hai năm, làm công nhân ở Bình Dương."
 		}
 	]
 }

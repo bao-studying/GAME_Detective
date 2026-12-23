@@ -29,7 +29,7 @@ func _step_person() -> void:
 	_text("Đề nghị triệu tập ai?")
 	for w in InterrogationDatabase.all_witnesses():
 		var id := str(w.get("id", ""))
-		if str(w.get("case", "")) in _state.solved_cases:
+		if str(w.get("case", "")) in _state.solved_cases or w.get("hidden", false):
 			continue
 		var status := _state.petition_status(id)
 		var note := ""
@@ -40,7 +40,47 @@ func _step_person() -> void:
 			"rejected": note = "  (đã bị từ chối, viết lại được)"
 		var b := _button(str(w.get("name", id)) + note, _step_basis.bind(id))
 		b.disabled = status == "waiting" or status == "approved"
+	if _state.can_summon_heir():
+		_button("Triệu tập con trai nạn nhân (ghi tên)", _step_heir)
+	if _state.can_resend_heir():
+		_button("Gửi lại: triệu tập người còn lại", _step_resend)
 	_button("Quay lại", _step_type)
+
+
+func _step_heir(note := "") -> void:
+	_clear()
+	_text("Ghi tên người con trai", 28, C_STAMP)
+	if not note.is_empty():
+		_text(note, 19, C_STAMP)
+	var field := LineEdit.new()
+	field.name = "HeirName"
+	field.placeholder_text = "Họ và tên đầy đủ (xem trong thư công an)"
+	field.custom_minimum_size = Vector2(0, 56)
+	field.text_submitted.connect(_write_heir)
+	body.add_child(field)
+	_button("Ký đơn", func() -> void: _write_heir(field.text))
+	_button("Quay lại", _step_person)
+
+
+func _write_heir(typed: String) -> void:
+	if not _state.draft_heir(typed):
+		_step_heir.call_deferred("Tên chưa đúng. Kiểm tra lại thư công an.")
+		return
+	_done.call_deferred()
+
+
+func _step_resend() -> void:
+	_clear()
+	_text("Triệu tập người còn lại", 28, C_STAMP)
+	for letter in ["A", "B", "C"]:
+		if letter != _state.heir.get("pick"):
+			_button("Người %s" % letter, _write_resend.bind(letter))
+	_button("Quay lại", _step_person)
+
+
+func _write_resend(letter: String) -> void:
+	if _state.resend_heir(letter):
+		_done.call_deferred()
 
 
 func _step_basis(witness_id: String) -> void:
@@ -57,6 +97,10 @@ func _step_basis(witness_id: String) -> void:
 func _write(witness_id: String, clue_id: String) -> void:
 	if not _state.draft_petition(witness_id, clue_id):
 		return
+	_done()
+
+
+func _done() -> void:
 	changed.emit()
 	_clear()
 	_text("ĐÃ VIẾT ĐƠN", 28, C_STAMP)

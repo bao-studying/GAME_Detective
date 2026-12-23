@@ -34,6 +34,9 @@ var refused: Dictionary = {}
 ## Id vụ án -> "full" | "partial" | "wrong".
 var verdicts: Dictionary = {}
 var day := 1
+## Case ba người con trai: {pick: "A"|"B"|"C", resent: bool, escaped: bool}.
+## "escaped" để dành cho màn 2 (truy tìm hai đồng phạm).
+var heir: Dictionary = {}
 
 
 static func clue_item(id: String) -> Dictionary:
@@ -141,7 +144,7 @@ static func card_info(id: String) -> Dictionary:
 
 ## Người có mặt trình giấy tờ: nhận thẻ hồ sơ. True nếu là thẻ mới.
 func receive_papers(witness_id: String) -> bool:
-	if not is_present(witness_id) or witness_id in profiles:
+	if not is_present(witness_id) or witness_id in profiles or InterrogationDatabase.get_witness(witness_id).get("no_papers", false):
 		return false
 	profiles.append(witness_id)
 	return true
@@ -253,6 +256,9 @@ func read_reply(witness_id: String) -> bool:
 		return false
 	day += 1
 	summons[witness_id] = day
+	if witness_id == "heir_real" and heir.get("resent", false):
+		summons.erase("heir_fake")
+		heir["escaped"] = true
 	return true
 
 
@@ -267,6 +273,47 @@ func present_witnesses(case_id: String) -> Array[String]:
 		if str(w.get("case", "")) == case_id and is_present(str(id)):
 			out.append(str(id))
 	return out
+
+
+# --- Ba người con trai --------------------------------------------------------------------
+
+## Trả lời thư công an đúng một chữ A/B/C. Chỉ trả lời được một lần.
+func reply_heir(letter: String) -> bool:
+	var pick := letter.strip_edges().to_upper()
+	if heir.has("pick") or pick not in ["A", "B", "C"]:
+		return false
+	heir["pick"] = pick
+	return true
+
+
+## Đã trả lời thư và chưa ghi giấy triệu tập con trai.
+func can_summon_heir() -> bool:
+	return heir.has("pick") and petition_status("heir_real").is_empty() and petition_status("heir_fake").is_empty()
+
+
+## Ghi đúng tên con trai thì có đơn nháp. Người đến tuỳ chữ đã trả lời công an.
+func draft_heir(typed_name: String) -> bool:
+	if not can_summon_heir() or typed_name.strip_edges().to_lower() != str(HeirData.get_data().get("son_name", "")).to_lower():
+		return false
+	_draft_heir_petition("heir_real" if heir["pick"] == HeirData.get_data().get("answer") else "heir_fake")
+	return true
+
+
+## Chỉ mở khi người giả đã đến (người chơi đã đọc đơn được duyệt).
+func can_resend_heir() -> bool:
+	return summons.has("heir_fake") and petition_status("heir_real").is_empty()
+
+
+func resend_heir(letter: String) -> bool:
+	if not can_resend_heir() or letter == heir.get("pick") or letter not in ["A", "B", "C"]:
+		return false
+	heir["resent"] = true
+	_draft_heir_petition("heir_real")
+	return true
+
+
+func _draft_heir_petition(id: String) -> void:
+	petitions[id] = {"basis": "heir_mail", "status": "draft", "left": 0.0, "read": false}
 
 
 # --- Hỏi cung -----------------------------------------------------------------------------
@@ -343,7 +390,7 @@ func to_save() -> Dictionary:
 		"found_clues": found_clues, "found_refs": found_refs, "pins": pins, "bag_clues": bag.clue_ids(), "deductions": deductions,
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
 		"profiles": profiles, "stories_seen": stories_seen,
-		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day,
+		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day, "heir": heir,
 	}
 
 
@@ -365,6 +412,7 @@ func load_save(data: Dictionary) -> void:
 	var saved_verdicts: Dictionary = data.get("verdicts", {})
 	verdicts = saved_verdicts.duplicate()
 	day = int(data.get("day", 1))
+	heir = (data.get("heir", {}) as Dictionary).duplicate(true)
 	for id in data.get("bag_clues", found_clues):
 		if not bag.is_full() and str(id) in found_clues:
 			bag.add(clue_item(str(id)))

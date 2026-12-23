@@ -14,6 +14,8 @@ signal bag_pressed
 var _tween: Tween
 var _hint_label: Label
 var _bag_button: Button
+var _idea_button: Button
+var _idea_text := ""
 
 
 func _ready() -> void:
@@ -22,6 +24,7 @@ func _ready() -> void:
 	notebook_button.pressed.connect(notebook_pressed.emit)
 	flashlight_button.pressed.connect(flashlight_pressed.emit)
 	_build_bag_button()
+	_build_idea_button()
 	_hint_label = Label.new()
 	_hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint_label.offset_left = -360
@@ -36,6 +39,32 @@ func _ready() -> void:
 	_hint_label.add_theme_constant_override("outline_size", 10)
 	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$UIRoot.add_child(_hint_label)
+
+
+## Bóng đèn "ý tưởng" ở góc dưới phải, chỉ hiện khi có gợi ý.
+func _build_idea_button() -> void:
+	_idea_button = Button.new()
+	_idea_button.name = "IdeaButton"
+	_idea_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_idea_button.offset_left = -96
+	_idea_button.offset_right = -16
+	_idea_button.offset_top = -96
+	_idea_button.offset_bottom = -16
+	_idea_button.visible = false
+	_idea_button.pressed.connect(func() -> void: show_message(_idea_text, 7.0))
+	var icon := BulbIcon.new()
+	icon.position = Vector2(10, 10)
+	icon.size = Vector2(60, 60)
+	_idea_button.add_child(icon)
+	$UIRoot.add_child(_idea_button)
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## "" để ẩn bóng đèn.
+func set_idea(text: String) -> void:
+	_idea_text = text
+	_idea_button.visible = not text.is_empty()
+	_idea_button.tooltip_text = text
 
 
 ## Nút túi đeo chéo (góc phải, dưới nút Sổ tay), kèm số món đang mang.
