@@ -7,8 +7,8 @@ extends RefCounted
 const MIN_EVIDENCE := 2
 const MAX_EVIDENCE := 3
 ## Công an phản hồi đơn sau từng này giây (ngẫu nhiên mỗi lần gửi).
-const REPLY_MIN := 30.0
-const REPLY_MAX := 90.0
+const REPLY_MIN := 5.0
+const REPLY_MAX := 8.0
 
 var found_clues: Array[String] = []
 var bag := Inventory.new()
