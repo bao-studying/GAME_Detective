@@ -162,8 +162,7 @@ func _begin_play(continuing: bool) -> void:
 	hud.show()
 	if continuing and not progress.found_clues.is_empty():
 		hud.show_message("Tiếp tục điều tra: đã có %d manh mối." % progress.found_clues.size())
-	if not progress.heir.has("pick"):
-		hud.show_message("Có thư mới từ công an. Mở máy tính, vào Mail công an.", 6.0)
+	_announce_idea()
 
 
 ## Trò chơi mới: xoá file lưu (menu đã hỏi xác nhận) rồi nạp lại cảnh để mọi trạng thái về ban đầu.
@@ -249,7 +248,18 @@ func _on_mail_changed() -> void:
 
 
 func _refresh_idea() -> void:
-	hud.set_idea(str(HeirData.get_data().get("idea", "")) if progress.can_summon_heir() else "")
+	var key := ""
+	if progress.has_heir_mail() and not progress.heir.get("seen", false):
+		key = "alert"
+	elif progress.can_summon_heir():
+		key = "idea"
+	hud.set_idea(str(HeirData.get_data().get(key, "")))
+
+
+## Hiện lời nhắn của bóng đèn (gọi khi HUD đang nhìn thấy được).
+func _announce_idea() -> void:
+	_refresh_idea()
+	hud.announce_idea()
 
 
 ## Đếm giờ công an duyệt đơn (không đếm ở trang đầu).
@@ -292,6 +302,7 @@ func _refresh_visitors() -> void:
 
 func _on_cases_closed() -> void:
 	player.set_physics_process(true)
+	_announce_idea()
 
 
 ## "Tắt máy" ở menu Start của máy tính: lưu tiến trình rồi quay về trang đầu (Tiếp tục dùng lại file lưu).

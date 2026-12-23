@@ -27,7 +27,9 @@ func _step_person() -> void:
 	_clear()
 	_text("ĐƠN ĐỀ NGHỊ TRIỆU TẬP", 28, C_STAMP)
 	_text("Đề nghị triệu tập ai?")
-	for w in InterrogationDatabase.all_witnesses():
+	if not _state.others_unlocked():
+		_text("Chưa thể triệu tập người khác khi chưa làm việc với người con trai.", 19)
+	for w in InterrogationDatabase.all_witnesses() if _state.others_unlocked() else []:
 		var id := str(w.get("id", ""))
 		if str(w.get("case", "")) in _state.solved_cases or w.get("hidden", false):
 			continue

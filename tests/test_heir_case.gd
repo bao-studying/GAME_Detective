@@ -7,6 +7,11 @@ var _fails := 0
 func _init() -> void:
 	# Chọn đúng: con thật đến, có lời khai.
 	var s := CaseProgress.new()
+	check(not s.reply_heir("B"), "chưa ghép manh mối thì chưa có thư")
+	s.add_clue("clue_cigar_butt")
+	check(not s.draft_petition("witness_brother", "clue_cigar_butt"), "con trai phải là người đầu tiên")
+	s.add_deduction("link_stranger_in_house")
+	check(s.has_heir_mail(), "ghép được thì thư đến")
 	check(not s.can_summon_heir(), "chưa trả lời thư thì chưa triệu tập")
 	check(not s.reply_heir("D") and s.reply_heir(" b "), "chỉ nhận A/B/C")
 	check(not s.reply_heir("A"), "không trả lời lại")
@@ -18,6 +23,7 @@ func _init() -> void:
 
 	# Chọn sai: con giả đến, gửi lại thì lộ đồng phạm.
 	s = CaseProgress.new()
+	s.add_deduction("link_stranger_in_house")
 	s.reply_heir("A")
 	s.draft_heir("Trần Minh Khang")
 	finish(s, "heir_fake")

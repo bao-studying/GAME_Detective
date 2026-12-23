@@ -47,6 +47,13 @@ func refresh() -> void:
 
 ## Thư công an về ba người xưng là con trai: ảnh gia đình, ba ảnh, ô trả lời một chữ.
 func _heir_mail() -> void:
+	if not _state.has_heir_mail():
+		if _state.petitions.is_empty():
+			_text("Chưa có thư nào.")
+		return
+	if not _state.heir.get("seen", false):
+		_state.heir["seen"] = true
+		changed.emit.call_deferred()
 	var data := HeirData.get_data()
 	_text("THƯ XÁC MINH NGƯỜI THỪA KẾ", 22, C_STAMP)
 	_text(str(data.get("mail", "")), 19)

@@ -16,6 +16,7 @@ var _hint_label: Label
 var _bag_button: Button
 var _idea_button: Button
 var _idea_text := ""
+var _announced := ""
 
 
 func _ready() -> void:
@@ -58,6 +59,13 @@ func _build_idea_button() -> void:
 	_idea_button.add_child(icon)
 	$UIRoot.add_child(_idea_button)
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## Lời nhắn mới thì tự hiện một lần; bấm bóng đèn để xem lại.
+func announce_idea() -> void:
+	if _idea_text != _announced and not _idea_text.is_empty():
+		_announced = _idea_text
+		show_message(_idea_text, 7.0)
 
 
 ## "" để ẩn bóng đèn.

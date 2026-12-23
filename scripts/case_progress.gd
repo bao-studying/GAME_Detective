@@ -34,7 +34,7 @@ var refused: Dictionary = {}
 ## Id vụ án -> "full" | "partial" | "wrong".
 var verdicts: Dictionary = {}
 var day := 1
-## Case ba người con trai: {pick: "A"|"B"|"C", resent: bool, escaped: bool}.
+## Case ba người con trai (xen giữa màn): {mail: bool, seen: bool, pick: "A"|"B"|"C", resent: bool, escaped: bool}.
 ## "escaped" để dành cho màn 2 (truy tìm hai đồng phạm).
 var heir: Dictionary = {}
 
@@ -174,6 +174,7 @@ func add_deduction(id: String) -> bool:
 	if id in deductions:
 		return false
 	deductions.append(id)
+	check_heir_mail()
 	return true
 
 
@@ -199,7 +200,7 @@ func ready_to_conclude(case_id: String) -> bool:
 ## Viết đơn (ở ngăn kéo bàn). Căn cứ phải là vật chứng đã tìm thấy. Đơn bị từ chối thì viết lại được.
 func draft_petition(witness_id: String, clue_id: String) -> bool:
 	var status := petition_status(witness_id)
-	if InterrogationDatabase.get_witness(witness_id).is_empty() or clue_id not in found_clues:
+	if not others_unlocked() or InterrogationDatabase.get_witness(witness_id).is_empty() or clue_id not in found_clues:
 		return false
 	if status == "waiting" or status == "approved":
 		return false
@@ -277,10 +278,25 @@ func present_witnesses(case_id: String) -> Array[String]:
 
 # --- Ba người con trai --------------------------------------------------------------------
 
+## Thư công an đến đột ngột sau lần ghép manh mối đúng đầu tiên.
+func has_heir_mail() -> bool:
+	return heir.has("pick") or heir.get("mail", false)
+
+
+func check_heir_mail() -> void:
+	if not has_heir_mail() and not deductions.is_empty():
+		heir["mail"] = true
+
+
+## Người con trai là người đầu tiên bị triệu tập: chưa có ai đến thì chưa gọi được người khác.
+func others_unlocked() -> bool:
+	return not summons.is_empty()
+
+
 ## Trả lời thư công an đúng một chữ A/B/C. Chỉ trả lời được một lần.
 func reply_heir(letter: String) -> bool:
 	var pick := letter.strip_edges().to_upper()
-	if heir.has("pick") or pick not in ["A", "B", "C"]:
+	if not has_heir_mail() or heir.has("pick") or pick not in ["A", "B", "C"]:
 		return false
 	heir["pick"] = pick
 	return true
@@ -413,6 +429,7 @@ func load_save(data: Dictionary) -> void:
 	verdicts = saved_verdicts.duplicate()
 	day = int(data.get("day", 1))
 	heir = (data.get("heir", {}) as Dictionary).duplicate(true)
+	check_heir_mail()
 	for id in data.get("bag_clues", found_clues):
 		if not bag.is_full() and str(id) in found_clues:
 			bag.add(clue_item(str(id)))
