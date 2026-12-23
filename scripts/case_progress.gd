@@ -9,6 +9,9 @@ const MAX_EVIDENCE := 3
 
 var found_clues: Array[String] = []
 var bag := Inventory.new()
+## Thẻ đang ghim trên bảng: id -> [x, y] (tỉ lệ 0..1 trong vùng ghim). Thứ tự khoá = thứ tự chồng thẻ.
+## Vật chứng đã ghim không còn nằm trong túi.
+var pins: Dictionary = {}
 ## Vật đối chiếu đã xem (đồ trong nhà), không chiếm chỗ trong túi.
 var found_refs: Array[String] = []
 var deductions: Array[String] = []
@@ -43,6 +46,61 @@ func add_reference(id: String) -> bool:
 		return false
 	found_refs.append(id)
 	return true
+
+
+# --- Ghim thẻ lên bảng ----------------------------------------------------------------------
+
+## Vật chứng phải đang trong túi (ghim thì trả chỗ); vật đối chiếu phải đã xem xét.
+func pin(id: String, pos: Vector2) -> bool:
+	if pins.has(id):
+		return false
+	if id.begins_with("ref_"):
+		if id not in found_refs:
+			return false
+	else:
+		if not bag.has_item(id):
+			return false
+		bag.remove(id)
+	move_pin(id, pos)
+	return true
+
+
+func move_pin(id: String, pos: Vector2) -> void:
+	pins.erase(id)   # đưa lên trên cùng
+	pins[id] = [clampf(pos.x, 0.0, 1.0), clampf(pos.y, 0.0, 1.0)]
+
+
+func pin_pos(id: String) -> Vector2:
+	var p: Array = pins.get(id, [0.0, 0.0])
+	return Vector2(float(p[0]), float(p[1]))
+
+
+## Gỡ thẻ: vật chứng quay về túi. False nếu không có ghim hoặc túi đầy.
+func unpin(id: String) -> bool:
+	if not pins.has(id):
+		return false
+	if not id.begins_with("ref_"):
+		if bag.is_full():
+			return false
+		bag.add(clue_item(id))
+	pins.erase(id)
+	return true
+
+
+## File lưu từ bản bảng cố định: tự ghim các thẻ đã nối để chỉ đỏ không biến mất.
+func _pin_linked_cards() -> void:
+	for case_id in CaseDatabase.all_cases().map(func(c: Dictionary) -> String: return str(c.get("id", ""))):
+		var board := DeductionDatabase.get_case(case_id)
+		var layout: Dictionary = board.get("layout", {})
+		for link in board.get("links", []):
+			if str(link.get("id", "")) not in deductions:
+				continue
+			for id in [str(link.get("a", "")), str(link.get("b", ""))]:
+				var n: Array = layout.get(id, [0.5, 0.5])
+				if pins.has(id) or not has_card(id):
+					continue
+				bag.remove(id)
+				move_pin(id, Vector2((float(n[0]) - 0.11) / 0.78, (float(n[1]) - 0.035) / 0.735))
 
 
 ## Thẻ trên bảng đã mở chưa (vật chứng hoặc vật đối chiếu).
@@ -182,7 +240,7 @@ func accuse(case_id: String, suspect_id: String, evidence: Array) -> String:
 
 func to_save() -> Dictionary:
 	return {
-		"found_clues": found_clues, "found_refs": found_refs, "bag_clues": bag.clue_ids(), "deductions": deductions,
+		"found_clues": found_clues, "found_refs": found_refs, "pins": pins, "bag_clues": bag.clue_ids(), "deductions": deductions,
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
 		"summons": summons, "closed_witnesses": closed_witnesses, "verdicts": verdicts, "day": day,
 	}
@@ -206,6 +264,14 @@ func load_save(data: Dictionary) -> void:
 	for id in data.get("bag_clues", found_clues):
 		if not bag.is_full() and str(id) in found_clues:
 			bag.add(clue_item(str(id)))
+	if data.has("pins"):
+		var saved_pins: Dictionary = data["pins"]
+		for id in saved_pins:
+			if has_card(str(id)):
+				move_pin(str(id), Vector2(float(saved_pins[id][0]), float(saved_pins[id][1])))
+				bag.remove(str(id))
+	else:
+		_pin_linked_cards()
 
 
 func _fill(target: Array[String], source: Array) -> void:

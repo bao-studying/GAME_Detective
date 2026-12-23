@@ -1,18 +1,25 @@
 class_name BoardScreen
 extends CanvasLayer
 ## Bảng chứng cứ ở văn phòng (nhấn D để xem): mở rộng ra toàn màn hình, hiện tiến trình của màn đang chơi.
-## - Mỗi vật chứng là một thẻ ghim trên bảng; chưa tìm thấy thì thẻ để trống ("?").
+## - Không có ô cố định: chọn món ở khay (túi đồ, đồ đã xem xét) để ghim, kéo thân thẻ để đặt tuỳ ý,
+##   kéo từ ghim đỏ sang thẻ khác để đối chiếu, bấm X để gỡ (vật chứng về túi).
 ## - Đối chiếu → Chọn câu kết luận → Ghi bảng: kéo chỉ từ thẻ này sang thẻ kia; cặp ăn khớp thì mở 3–4 lựa chọn
 ##   (ConclusionScreen), chọn đúng mới ghi vào góc "Sự thật vụ án". Thẻ "đối chiếu" là đồ trong nhà.
 ## - Điền đủ các ô chính thì mở nút "Kết luận vụ án": sang màn buộc tội (AccusationScreen).
 ## Dữ liệu (bố cục thẻ, các cặp hợp lệ, nghi phạm) nằm trong data/deductions.json.
 
 signal closed
+## Thẻ được ghim, dời hoặc gỡ: main lưu game.
+signal board_changed
 signal deduction_confirmed(link_id: String)
 signal accuse_requested(case_id: String)
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
-const CARD_SIZE := Vector2(204, 166)
+const CARD_SIZE := Vector2(184, 146)
+const PIN_POINT := Vector2(92, 7)
+const PIN_GRAB := 30.0
+const CLOSE_RECT := Rect2(144, 0, 40, 40)
+const TRAY_H := 74.0
 const PAD_W := 320.0
 const C_WOOD := Color(0.20, 0.12, 0.07)
 const C_CORK := Color(0.50, 0.34, 0.20)
@@ -36,7 +43,15 @@ var _frame: Control
 var _board: Control
 var _strings: _StringLayer
 var _catcher: _StringLayer
-var _holders := {}          # clue_id -> Control (thẻ + ghim)
+var _holders := {}          # id -> Control (thẻ + ghim), chỉ các thẻ đang ghim
+var _cards: Control
+var _overlay: _StringLayer
+var _tray: PanelContainer
+var _tray_box: HBoxContainer
+var _move_id := ""
+var _grab := Vector2.ZERO
+var _press := Vector2.ZERO
+var _moved := false
 var _pad: PanelContainer
 var _truth_box: VBoxContainer
 var _truth_empty: Label
@@ -67,6 +82,7 @@ func open(state: CaseProgress, for_case := "case_demo_house") -> void:
 	_state = state
 	_data = DeductionDatabase.get_case(case_id)
 	_rebuild_cards()
+	_refresh_tray()
 	_refresh_truth()
 	_update_progress()
 	visible = true
@@ -80,6 +96,7 @@ func close(notify := true) -> void:
 	visible = false
 	_conclusion.close(false)
 	_drag_from = ""
+	_move_id = ""
 	if notify:
 		closed.emit()
 
@@ -173,33 +190,41 @@ func _build_ui() -> void:
 	_board.add_child(grain)
 
 	var hint := Label.new()
-	hint.text = "Bấm thẻ để đọc đủ. Kéo từ thẻ này sang thẻ kia để đối chiếu."
-	hint.add_theme_color_override("font_color", Color(0.12, 0.08, 0.05, 0.85))
-	hint.add_theme_font_size_override("font_size", 18)
-	hint.position = Vector2(18, 0)
-	hint.name = "Hint"
+	hint.text = "Chọn món ở khay dưới để ghim. Kéo thân thẻ để dời; kéo từ ghim đỏ sang thẻ khác để đối chiếu."
+	hint.add_theme_color_override("font_color", Color(1.0, 0.93, 0.78, 0.55))
+	hint.add_theme_font_size_override("font_size", 17)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.position = Vector2(18, 8)
+	hint.size = Vector2(820, 0)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.add_child(hint)
-
-	_build_pad()
-
 	_strings = _StringLayer.new()
 	_strings.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_strings.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_strings.draw_cb = _draw_strings
 	_board.add_child(_strings)
-	# Chỉ đỏ luồn dưới thẻ (chỉ lộ ra ở khoảng trống giữa các thẻ), ghim nằm trên cùng.
-	# Lớp bắt thao tác kéo thả nằm trên cùng, chừa phần tờ "Sự thật vụ án" để còn cuộn được.
+	_cards = Control.new()
+	_cards.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board.add_child(_cards)
+	_overlay = _StringLayer.new()
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw_cb = _draw_drag
+	_board.add_child(_overlay)
+	# Lớp bắt thao tác kéo thả chỉ phủ vùng ghim, chừa khay và tờ "Sự thật vụ án".
 	_catcher = _StringLayer.new()
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
-	_catcher.input_cb = _string_input
+	_catcher.input_cb = _board_input
 	_board.add_child(_catcher)
+	_build_pad()
+	_build_tray()
 
 	_toast = Label.new()
 	_toast.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_toast.offset_left = 20
 	_toast.offset_right = -(PAD_W + 40)
-	_toast.offset_bottom = -22
+	_toast.offset_bottom = -(TRAY_H + 22)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -251,26 +276,46 @@ func _build_pad() -> void:
 	v.add_child(_final_btn)
 
 
+## Khay dưới bảng: những món có thể ghim (vật chứng trong túi, đồ trong nhà đã xem xét).
+func _build_tray() -> void:
+	_tray = PanelContainer.new()
+	_tray.add_theme_stylebox_override("panel", _flat(Color(0.14, 0.09, 0.05, 0.92), 8, Color(0.36, 0.22, 0.11), 2))
+	_board.add_child(_tray)
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tray.add_child(scroll)
+	_tray_box = HBoxContainer.new()
+	_tray_box.add_theme_constant_override("separation", 10)
+	scroll.add_child(_tray_box)
+
+
 func _layout() -> void:
 	if _board == null or not visible:
 		return
 	var bs := _board.size
 	_pad.position = Vector2(bs.x - PAD_W - 14, 14)
 	_pad.size = Vector2(PAD_W, bs.y - 28)
-	_catcher.position = Vector2.ZERO
-	_catcher.size = Vector2(bs.x - PAD_W - 28, bs.y)
-	var hint := _board.get_node("Hint") as Label
-	hint.position.y = bs.y - 34
-	var area_w := bs.x - PAD_W - 40
-	var layout: Dictionary = _data.get("layout", {})
-	var i := 0
+	_catcher.position = Vector2(10, 40)
+	_catcher.size = Vector2(bs.x - PAD_W - 34, bs.y - TRAY_H - 60)
+	_tray.position = Vector2(10, bs.y - TRAY_H - 10)
+	_tray.size = Vector2(bs.x - PAD_W - 34, TRAY_H)
 	for id in _holders:
-		var h: Control = _holders[id]
-		var n: Array = layout.get(id, [0.1 + 0.2 * (i % 4), 0.25 + 0.4 * (i / 4)])
-		var center := Vector2(20 + area_w * float(n[0]), 30 + (bs.y - 100) * float(n[1])) + Vector2(0, CARD_SIZE.y * 0.25)
-		h.position = center - CARD_SIZE / 2.0
-		i += 1
+		_place(str(id))
+	_redraw()
+
+
+## Vùng di chuyển của góc trên-trái một thẻ.
+func _range() -> Vector2:
+	return (_catcher.size - CARD_SIZE).max(Vector2.ONE)
+
+
+func _place(id: String) -> void:
+	(_holders[id] as Control).position = _catcher.position + _state.pin_pos(id) * _range()
+
+
+func _redraw() -> void:
 	_strings.queue_redraw()
+	_overlay.queue_redraw()
 
 
 func _play_open() -> void:
@@ -291,17 +336,95 @@ func _rebuild_cards() -> void:
 	for id in _holders:
 		(_holders[id] as Node).queue_free()
 	_holders.clear()
-	var ids: Array = (_data.get("layout", {}) as Dictionary).keys()
-	for id in ids:
-		var h := _make_card(str(id))
-		_board.add_child(h)
-		_board.move_child(h, _strings.get_index() + 1)   # thẻ nằm trên lớp chỉ đỏ
-		_holders[str(id)] = h
-	_strings.queue_redraw()
+	for id in _state.pins:
+		if (_data.get("layout", {}) as Dictionary).has(id):
+			_add_card(str(id))
+	_redraw()
+
+
+func _add_card(id: String) -> void:
+	var h := _make_card(id)
+	_cards.add_child(h)
+	_holders[id] = h
+
+
+func _refresh_tray() -> void:
+	for c in _tray_box.get_children():
+		_tray_box.remove_child(c)
+		c.queue_free()
+	for id in _data.get("layout", {}):
+		var key := str(id)
+		var is_ref := key.begins_with("ref_")
+		if _state.pins.has(key) or not (key in _state.found_refs if is_ref else _state.bag.has_item(key)):
+			continue
+		var b := Button.new()
+		b.text = "+ " + str(ClueDatabase.get_clue(key).get("name", key))
+		b.custom_minimum_size = Vector2(0, 54)
+		var bg := C_REF if is_ref else C_PAPER
+		b.add_theme_stylebox_override("normal", _flat(bg, 6, Color(0.55, 0.45, 0.28), 2))
+		b.add_theme_stylebox_override("hover", _flat(bg.lightened(0.15), 6, C_AMBER, 2))
+		b.add_theme_stylebox_override("pressed", _flat(C_AMBER, 6, C_AMBER, 2))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		for k in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, C_INK)
+		b.add_theme_font_size_override("font_size", 20)
+		b.set_meta("card_id", key)
+		b.pressed.connect(_pin.bind(key))
+		_tray_box.add_child(b)
+	if _tray_box.get_child_count() == 0:
+		var l := Label.new()
+		l.text = "Khay trống. Vật chứng trong túi và đồ đã xem xét sẽ hiện ở đây."
+		l.add_theme_color_override("font_color", C_DIM)
+		l.add_theme_font_size_override("font_size", 19)
+		_tray_box.add_child(l)
+
+
+## Chỗ trống đầu tiên (không đè thẻ khác); hết chỗ thì xếp so le.
+func _free_spot() -> Vector2:
+	var range_ := _range()
+	var y := 0.0
+	while y <= range_.y:
+		var x := 0.0
+		while x <= range_.x:
+			var free := true
+			for id in _state.pins:
+				var other := _state.pin_pos(str(id)) * range_
+				if Rect2(other, CARD_SIZE).grow(4).intersects(Rect2(Vector2(x, y), CARD_SIZE)):
+					free = false
+					break
+			if free:
+				return Vector2(x, y) / range_
+			x += 20.0
+		y += 20.0
+	var n := _state.pins.size()
+	return Vector2(fmod(n * 0.13, 1.0), fmod(n * 0.21, 1.0))
+
+
+func _pin(id: String) -> void:
+	if not _state.pin(id, _free_spot()):
+		return
+	_add_card(id)
+	_place(id)
+	_after_change()
+
+
+func _unpin(id: String) -> void:
+	if not _state.unpin(id):
+		_say("Túi đã đầy. Bỏ bớt đồ trong túi (phím B) rồi mới gỡ được.", 4.0)
+		return
+	(_holders[id] as Node).queue_free()
+	_holders.erase(id)
+	_after_change()
+
+
+func _after_change() -> void:
+	_refresh_tray()
+	_update_progress()
+	_redraw()
+	board_changed.emit()
 
 
 func _make_card(id: String) -> Control:
-	var found := _state.has_card(id)
 	var is_ref := id.begins_with("ref_")
 	var clue := ClueDatabase.get_clue(id)
 	var holder := Control.new()
@@ -313,8 +436,8 @@ func _make_card(id: String) -> Control:
 	var card := PanelContainer.new()
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := (C_REF if is_ref else C_PAPER) if found else Color(0.17, 0.14, 0.12)
-	var border := Color(0.55, 0.45, 0.28) if found else Color(0.34, 0.28, 0.22)
+	var bg := C_REF if is_ref else C_PAPER
+	var border := Color(0.55, 0.45, 0.28)
 	card.add_theme_stylebox_override("panel", _flat(bg, 4, border, 2))
 	holder.add_child(card)
 	var m := MarginContainer.new()
@@ -328,35 +451,26 @@ func _make_card(id: String) -> Control:
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(v)
-	if found:
-		v.add_child(_card_label("ĐỐI CHIẾU" if is_ref else "VẬT CHỨNG %d" % int(clue.get("no", 0)), 15, C_STAMP))
-		var n := _card_label(str(clue.get("name", id)), 19, C_INK)
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # tên dài không làm thẻ phình ra
-		v.add_child(n)
-		v.add_child(_card_label(str(clue.get("area", "")), 15, C_INK.lightened(0.4)))
-		var d := _card_label(str(clue.get("description", "")), 15, C_INK.lightened(0.15))
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.max_lines_visible = 3
-		d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		v.add_child(d)
-	else:
-		var q := _card_label("?", 64, C_DIM)
-		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		q.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		v.add_child(q)
-		var c := _card_label("Chưa tìm thấy", 17, C_DIM)
-		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(c)
-		var a := _card_label(str(clue.get("area", "")), 14, C_DIM.darkened(0.2))
-		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(a)
+	v.add_child(_card_label("ĐỐI CHIẾU" if is_ref else "VẬT CHỨNG %d" % int(clue.get("no", 0)), 15, C_STAMP))
+	var n := _card_label(str(clue.get("name", id)), 17, C_INK)
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # tên dài không làm thẻ phình ra
+	v.add_child(n)
+	v.add_child(_card_label(str(clue.get("area", "")), 15, C_INK.lightened(0.4)))
+	var d := _card_label(str(clue.get("description", "")), 15, C_INK.lightened(0.15))
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.max_lines_visible = 2
+	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(d)
 	# Ghim đỏ ở giữa mép trên.
 	var pin := Panel.new()
 	pin.size = Vector2(22, 22)
 	pin.position = Vector2(CARD_SIZE.x / 2.0 - 11, -4)
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pin.add_theme_stylebox_override("panel", _flat(Color(0.85, 0.14, 0.12) if found else Color(0.4, 0.4, 0.4), 11, Color(0.3, 0.04, 0.04), 2))
+	pin.add_theme_stylebox_override("panel", _flat(Color(0.85, 0.14, 0.12), 11, Color(0.3, 0.04, 0.04), 2))
 	holder.add_child(pin)
+	var x := _card_label("X", 20, C_STAMP)
+	x.position = Vector2(CARD_SIZE.x - 24, 6)
+	holder.add_child(x)
 	return holder
 
 
@@ -371,7 +485,7 @@ func _card_label(text: String, size: int, color: Color) -> Label:
 
 func _pin_pos(id: String) -> Vector2:
 	var h: Control = _holders[id]
-	var g := h.get_global_transform() * Vector2(CARD_SIZE.x / 2.0, 7.0)
+	var g := h.get_global_transform() * PIN_POINT
 	return _strings.get_global_transform().affine_inverse() * g
 
 
@@ -396,6 +510,9 @@ func _draw_strings(layer: Control) -> void:
 			_draw_thread(layer, _pin_pos(a), _pin_pos(b), 1.0)
 	if _flash_alpha > 0.01:
 		_draw_thread(layer, _flash_a, _flash_b, _flash_alpha, true)
+
+
+func _draw_drag(layer: Control) -> void:
 	if _drag_from != "" and _holders.has(_drag_from):
 		_draw_thread(layer, _pin_pos(_drag_from), _drag_pos, 0.85)
 
@@ -414,38 +531,86 @@ func _draw_thread(layer: Control, from: Vector2, to: Vector2, alpha: float, wron
 	layer.draw_polyline(pts, Color(col, alpha), 4.0, true)
 
 
-func _string_input(event: InputEvent) -> void:
+func _board_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		var pos: Vector2 = event.position
+		var pos: Vector2 = event.position + _catcher.position   # toạ độ của bảng
 		if event.pressed:
-			var id := _card_at(pos)
-			if id != "" and _state.has_card(id):
-				_drag_from = id
-				_drag_pos = pos
-				_strings.queue_redraw()
-		elif _drag_from != "":
-			var target := _card_at(pos)
-			var from := _drag_from
-			_drag_from = ""
-			if target == from:
-				var card := ClueDatabase.get_clue(from)
-				_say("%s: %s" % [card.get("name", from), card.get("description", "")], 6.0)
-			elif target != "" and _state.has_card(target):
-				_try_link(from, target)
-			_strings.queue_redraw()
-	elif event is InputEventMouseMotion and _drag_from != "":
-		_drag_pos = event.position
-		_strings.queue_redraw()
+			_press_at(pos)
+		else:
+			_release_at(pos)
+	elif event is InputEventMouseMotion and (_drag_from != "" or _move_id != ""):
+		_drag_to(event.position + _catcher.position)
 
 
-func _card_at(local_pos: Vector2) -> String:
-	var g := _strings.get_global_transform() * local_pos
+func _press_at(pos: Vector2) -> void:
+	_press = pos
+	_moved = false
+	# Ghim đỏ được ưu tiên (vùng chạm rộng): kéo chỉ.
+	var ids := _holders.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return (_holders[a] as Node).get_index() > (_holders[b] as Node).get_index())
+	for id in ids:
+		var h: Control = _holders[id]
+		var local := h.get_transform().affine_inverse() * pos
+		if local.distance_to(PIN_POINT) <= PIN_GRAB:
+			_drag_from = str(id)
+			_drag_pos = pos
+			_redraw()
+			return
+		if Rect2(Vector2.ZERO, CARD_SIZE).has_point(local):
+			if CLOSE_RECT.has_point(local):
+				_unpin(str(id))
+				return
+			_move_id = str(id)
+			_grab = pos - h.position
+			_cards.move_child(h, -1)
+			return
+
+
+func _drag_to(pos: Vector2) -> void:
+	_drag_pos = pos
+	if pos.distance_to(_press) > 8.0:
+		_moved = true
+	if _move_id != "" and _moved:
+		_state.move_pin(_move_id, (pos - _grab - _catcher.position) / _range())
+		_place(_move_id)
+	_redraw()
+
+
+func _release_at(pos: Vector2) -> void:
+	var from := _drag_from
+	var moved_id := _move_id
+	_drag_from = ""
+	_move_id = ""
+	if from != "":
+		var target := _card_at(pos, from)
+		if target != "":
+			_try_link(from, target)
+		elif not _moved:
+			_read(from)
+	elif moved_id != "":
+		if _moved:
+			board_changed.emit()
+		else:
+			_read(moved_id)
+	_redraw()
+
+
+func _read(id: String) -> void:
+	var card := ClueDatabase.get_clue(id)
+	_say("%s: %s" % [card.get("name", id), card.get("description", "")], 6.0)
+
+
+## Thẻ trên cùng tại điểm pos (toạ độ bảng), bỏ qua thẻ đang kéo chỉ.
+func _card_at(pos: Vector2, skip := "") -> String:
+	var best := ""
+	var best_i := -1
 	for id in _holders:
 		var h: Control = _holders[id]
-		var p := h.get_global_transform().affine_inverse() * g
-		if Rect2(Vector2.ZERO, CARD_SIZE).has_point(p):
-			return str(id)
-	return ""
+		var local := h.get_transform().affine_inverse() * pos
+		if id != skip and h.get_index() > best_i and Rect2(Vector2.ZERO, CARD_SIZE).grow(8).has_point(local):
+			best = str(id)
+			best_i = h.get_index()
+	return best
 
 
 func _try_link(a: String, b: String) -> void:

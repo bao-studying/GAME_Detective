@@ -59,6 +59,7 @@ func _ready() -> void:
 	add_child(board_screen)
 	board_screen.closed.connect(_on_cases_closed)
 	board_screen.deduction_confirmed.connect(_on_deduction_confirmed)
+	board_screen.board_changed.connect(_save)
 	board_screen.accuse_requested.connect(_on_accuse_requested)
 	accusation_screen = AccusationScreen.new()
 	accusation_screen.name = "AccusationScreen"
@@ -465,6 +466,9 @@ func _examine(item: Interactable) -> void:
 		hud.show_message("%s: %s" % [clue_name, clue.get("description", "")], 6.0)
 		return
 	var bag := progress.bag
+	if progress.pins.has(id):
+		hud.show_message("%s đang được ghim trên bảng ở văn phòng." % clue_name)
+		return
 	if id in progress.found_clues:
 		# Đã bỏ ra khỏi túi trước đó: nhặt lại vào túi nếu còn chỗ.
 		if not bag.has_item(id) and not bag.is_full():
