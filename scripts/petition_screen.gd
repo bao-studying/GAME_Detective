@@ -45,6 +45,8 @@ func _step_person() -> void:
 			"rejected": note = "  (đã bị từ chối, viết lại được)"
 		var b := _button(str(w.get("name", id)) + note, _step_basis.bind(id))
 		b.disabled = status == "waiting" or status == "approved"
+	if _state.can_summon_by_brand():
+		_button("Triệu tập theo hãng thuốc nghi ngờ", _step_brand)
 	if _state.can_summon_heir():
 		_button("Triệu tập con trai nạn nhân (ghi tên)", _step_heir)
 	if _state.can_resend_heir():
@@ -72,6 +74,33 @@ func _write_heir(typed: String) -> void:
 		_step_heir.call_deferred("Tên chưa đúng. Kiểm tra lại thư công an.")
 		return
 	_done.call_deferred()
+
+
+func _step_brand() -> void:
+	_clear()
+	_text("ĐƠN ĐỀ NGHỊ TRIỆU TẬP", 28, C_STAMP)
+	var hint := HBoxContainer.new()
+	body.add_child(hint)
+	var icon := BulbIcon.new()
+	icon.custom_minimum_size = Vector2(48, 48)
+	hint.add_child(icon)
+	var label := Label.new()
+	label.text = "Gợi ý: Chỉ cần viết tên hãng bạn nghi ngờ (5 chữ cái)."
+	label.add_theme_color_override("font_color", C_STAMP)
+	hint.add_child(label)
+	var field := LineEdit.new()
+	field.name = "Brand"
+	field.max_length = 5
+	field.custom_minimum_size = Vector2(0, 56)
+	field.text_submitted.connect(_write_brand)
+	body.add_child(field)
+	_button("Ký đơn", func() -> void: _write_brand(field.text))
+	_button("Quay lại", _step_person)
+
+
+func _write_brand(typed: String) -> void:
+	if _state.draft_by_brand(typed):
+		_done.call_deferred()
 
 
 func _step_resend() -> void:

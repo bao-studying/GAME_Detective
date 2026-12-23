@@ -37,6 +37,8 @@ var day := 1
 ## Case ba người con trai (xen giữa màn): {mail: bool, seen: bool, pick: "A"|"B"|"C", resent: bool, escaped: bool}.
 ## "escaped" để dành cho màn 2 (truy tìm hai đồng phạm).
 var heir: Dictionary = {}
+## Id nhân chứng -> các câu đã hỏi (để mở dần câu hỏi nối tiếp).
+var asked: Dictionary = {}
 
 
 static func clue_item(id: String) -> Dictionary:
@@ -344,9 +346,42 @@ func ask(witness_id: String, question_id: String) -> String:
 		return ""
 	for q in InterrogationDatabase.get_witness(witness_id).get("questions", []):
 		if str(q.get("id", "")) == question_id:
+			if not is_question_open(witness_id, q):
+				return ""
+			if not has_asked(witness_id, question_id):
+				asked[witness_id] = (asked.get(witness_id, []) as Array) + [question_id]
 			_add_testimony(str(q.get("testimony", "")))
 			return str(q.get("answer", ""))
 	return ""
+
+
+func has_asked(witness_id: String, question_id: String) -> bool:
+	return question_id in (asked.get(witness_id, []) as Array)
+
+
+func is_question_open(witness_id: String, question: Dictionary) -> bool:
+	var after := str(question.get("after", ""))
+	return after.is_empty() or has_asked(witness_id, after)
+
+
+# --- Triệu tập bằng tên hãng thuốc (em trai gia chủ) ----------------------------------------
+
+func can_summon_by_brand() -> bool:
+	return others_unlocked() and petition_status("witness_brother") not in ["waiting", "approved"]
+
+
+## Đơn luôn viết được khi đã ghi gì đó; công an chỉ duyệt nếu đúng hãng, đã nghe con trai
+## nhắc tên hãng và đã đối chất tàn thuốc.
+func draft_by_brand(typed: String) -> bool:
+	var brand := typed.strip_edges()
+	if brand.is_empty() or not can_summon_by_brand():
+		return false
+	var w := InterrogationDatabase.get_witness("witness_brother")
+	var valid: bool = brand.to_lower() == str(w.get("brand", "")).to_lower() \
+			and has_asked("heir_real", "q_brand") and "testimony_heir_butt" in testimonies
+	petitions["witness_brother"] = {"basis": str(w.get("basis", "")) if valid else "brand_wrong",
+			"brand": brand, "status": "draft", "left": 0.0, "read": false}
+	return true
 
 
 ## Xuất trình vật chứng trong túi: "new" (lời khai mới), "known", "rejected" (khoá chủ đề đó), "unavailable".
@@ -406,7 +441,7 @@ func to_save() -> Dictionary:
 		"found_clues": found_clues, "found_refs": found_refs, "pins": pins, "bag_clues": bag.clue_ids(), "deductions": deductions,
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
 		"profiles": profiles, "stories_seen": stories_seen,
-		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day, "heir": heir,
+		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day, "heir": heir, "asked": asked,
 	}
 
 
@@ -429,6 +464,7 @@ func load_save(data: Dictionary) -> void:
 	verdicts = saved_verdicts.duplicate()
 	day = int(data.get("day", 1))
 	heir = (data.get("heir", {}) as Dictionary).duplicate(true)
+	asked = (data.get("asked", {}) as Dictionary).duplicate(true)
 	check_heir_mail()
 	for id in data.get("bag_clues", found_clues):
 		if not bag.is_full() and str(id) in found_clues:

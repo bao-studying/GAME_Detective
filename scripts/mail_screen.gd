@@ -25,7 +25,9 @@ func refresh() -> void:
 	for id in _state.petitions:
 		var p: Dictionary = _state.petitions[id]
 		var who := str(InterrogationDatabase.get_witness(str(id)).get("name", id))
-		var basis := "thư xác minh của công an" if p["basis"] == "heir_mail" else str(ClueDatabase.get_clue(str(p["basis"])).get("name", p["basis"]))
+		if p.has("brand") and p["status"] == "approved":
+			_text(str(InterrogationDatabase.get_witness(str(id)).get("police_note", "")), 19, C_STAMP)
+		var basis := "hãng thuốc %s" % p["brand"] if p.has("brand") else "thư xác minh của công an" if p["basis"] == "heir_mail" else str(ClueDatabase.get_clue(str(p["basis"])).get("name", p["basis"]))
 		_text("Đơn triệu tập: %s  ·  căn cứ: %s" % [who, basis], 20)
 		if id == "heir_fake" and p["status"] == "approved":
 			_text(str(HeirData.get_data().get("wrong_note", "")), 18, C_STAMP)

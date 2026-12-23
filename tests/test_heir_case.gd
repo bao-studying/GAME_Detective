@@ -21,6 +21,18 @@ func _init() -> void:
 	check(s.is_present("heir_real") and not s.can_resend_heir(), "con thật có mặt")
 	check(s.ask("heir_real", "q0") != "" and s.testimonies.size() == 1, "con thật khai")
 
+	# Hội thoại nối tiếp -> đối chất tàn thuốc -> ghi tên hãng -> em trai.
+	check(s.ask("heir_real", "q_brand") == "", "chưa hỏi các câu trước")
+	for q in ["q_death", "q_uncle", "q_why", "q_talk"]:
+		check(s.ask("heir_real", q) != "", q)
+	check(s.draft_by_brand("MalPo") and s.petitions["witness_brother"]["basis"] == "brand_wrong", "thiếu điều kiện")
+	s.ask("heir_real", "q_brand")
+	check(s.present("heir_real", "clue_cigar_butt") == "new", "đối chất tàn thuốc")
+	check(s.draft_by_brand("Abcde") and s.petitions["witness_brother"]["basis"] == "brand_wrong", "sai hãng")
+	check(s.draft_by_brand(" malpo "), "đúng hãng")
+	finish(s, "witness_brother")
+	check(s.is_present("witness_brother"), "em trai có mặt")
+
 	# Chọn sai: con giả đến, gửi lại thì lộ đồng phạm.
 	s = CaseProgress.new()
 	s.add_deduction("link_stranger_in_house")

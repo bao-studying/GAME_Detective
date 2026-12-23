@@ -34,7 +34,8 @@
 				"testimony_barman_p1": "lỡ lời rằng đã vứt một cái áo len."
 			},
 			"role": "Chủ quán bar",
-			"profile": "Chủ quán Mỏ Neo ở bến tàu."
+			"profile": "Chủ quán Mỏ Neo ở bến tàu.",
+			"hidden": true
 		},
 		{
 			"id": "witness_watchman",
@@ -63,14 +64,15 @@
 				"testimony_watchman_p0": "nói đã từng nghe hồi còi ấy trước một vụ mất tích."
 			},
 			"role": "Người gác đêm",
-			"profile": "Gác bến tàu hai mươi năm."
+			"profile": "Gác bến tàu hai mươi năm.",
+			"hidden": true
 		},
 		{
 			"id": "witness_brother",
 			"case": "case_demo_house",
 			"name": "Em trai gia chủ",
 			"basis": "clue_cigar_butt",
-			"greeting": "(Lời tạm) Anh tôi đâu rồi? Sao lại gọi tôi mà không đi tìm anh ấy?",
+			"greeting": "(Lời tạm) Anh tôi mất rồi... Sao công an lại lục túi quần tôi?",
 			"questions": [
 				{
 					"id": "q0",
@@ -92,7 +94,10 @@
 				"testimony_brother_p0": "thừa nhận có ghé nhà lúc chín giờ tối hôm đó."
 			},
 			"role": "Em trai gia chủ",
-			"profile": "Người nhà của gia chủ."
+			"profile": "Người nhà của gia chủ.",
+			"hidden": true,
+			"brand": "MalPo",
+			"police_note": "Lời nhắn từ cảnh sát: Đúng thật, chúng tôi đã đột xuất kiểm tra túi quần của em trai gia chủ, đúng là hãng thuốc ấy (MalPo). Chúng tôi đã gửi giấy triệu tập, em trai gia chủ sẽ xuất hiện vào ngày mai để phục vụ lấy lời khai."
 		},
 		{
 			"id": "heir_real",
@@ -110,27 +115,59 @@
 					"testimony": "testimony_heir_q0"
 				},
 				{
-					"id": "q1",
-					"text": "Ba cậu làm nghề gì?",
-					"answer": "Ba tôi buôn vật liệu xây dựng. Tiền tiết kiệm với bảo hiểm ba giữ kín lắm, ít ai biết.",
-					"testimony": "testimony_heir_q1"
+					"id": "q_death",
+					"text": "Làm sao cậu biết bố đã mất khi cậu đã cắt đứt liên lạc suốt 2 năm trời?",
+					"answer": "Chú của tôi, em trai bố tôi, báo cho tôi biết.",
+					"testimony": "testimony_heir_death",
+					"after": ""
 				},
 				{
-					"id": "q2",
-					"text": "Ai hay lui tới nhà?",
-					"answer": "Chú tôi. Trước lúc tôi đi, chú hỏi vay tiền nhiều lần, ba không cho.",
-					"testimony": "testimony_heir_q2"
+					"id": "q_uncle",
+					"text": "Hãy kể thêm về em trai của bố cậu đi.",
+					"answer": "(giọng trầm xuống, mang nét hồi tưởng) Chú ấy thường xuyên đến nhà bố tôi vào buổi chiều tối, hồi trước vẫn hay đi chiếc xe hãng MacQa cũ chạy qua, ít nhất là từ trước khi tôi đi. Giờ thì đã 2 năm rồi nên tôi cũng không rõ dạo này chú ấy còn qua đều như trước không.",
+					"testimony": "testimony_heir_uncle",
+					"after": "q_death"
+				},
+				{
+					"id": "q_why",
+					"text": "Đến để làm gì?",
+					"answer": "Để tâm sự đàn ông, trà đá tán gẫu thôi, thỉnh thoảng hai người còn rôm rả bàn về đội bóng họ yêu thích.",
+					"testimony": "",
+					"after": "q_uncle"
+				},
+				{
+					"id": "q_talk",
+					"text": "Tán gẫu về việc gì?",
+					"answer": "(phì cười, lắc đầu) Sao ông hỏi rõ thế? Có trời mới biết họ tâm sự gì, chắc lại nhắc chuyện hồi xưa hai người hùn nhau gây dựng một local brand quần áo nhỏ tên DuMaa. (đổi giọng kiểu mỉa mai) Ông có muốn biết luôn về loại trà đá hay điếu thuốc họ thường dùng không?",
+					"testimony": "",
+					"after": "q_why"
+				},
+				{
+					"id": "q_brand",
+					"text": "Có. Tôi muốn biết luôn.",
+					"answer": "(sững người, bất ngờ rồi chùng giọng) ...Chú ấy hay uống trà đá vỉa hè loại rẻ, còn thuốc lá thì nhớ rõ nhất là MalPo. Không phải vì trí nhớ tôi tốt đâu, mà vì tôi cũng dùng cùng hãng đó nên mới in sâu như vậy.",
+					"testimony": "testimony_heir_brand",
+					"after": "q_talk"
 				}
 			],
-			"presents": [],
+			"presents": [
+				{
+					"clue": "clue_cigar_butt",
+					"testimony": "testimony_heir_butt",
+					"reply": "(Lời tạm) Đầu lọc vàng nâu có vòng kim nhũ... Khác hẳn bao thuốc bố tôi vẫn hút."
+				}
+			],
 			"refuse_text": "Cái này tôi chưa thấy bao giờ.",
 			"testimonies": {
 				"testimony_heir_q0": "kể đã bỏ đại học vì ăn chơi, cãi nhau với gia đình rồi lên Bình Dương làm công nhân hai năm.",
-				"testimony_heir_q1": "nói gia chủ buôn vật liệu xây dựng, giữ kín chuyện tiền.",
-				"testimony_heir_q2": "nói chú ruột từng nhiều lần hỏi vay tiền gia chủ."
+				"testimony_heir_death": "nói chính chú ruột báo tin bố mất.",
+				"testimony_heir_uncle": "kể chú hay đến nhà vào chiều tối, đi chiếc xe MacQa cũ.",
+				"testimony_heir_brand": "kể chú hay hút thuốc MalPo, và cậu cũng hút hãng đó.",
+				"testimony_heir_butt": "nói đầu lọc ở hiện trường khác loại thuốc bố vẫn hút."
 			},
 			"role": "Con trai nạn nhân",
-			"profile": "Bỏ nhà hai năm, làm công nhân ở Bình Dương."
+			"profile": "Bỏ nhà hai năm, làm công nhân ở Bình Dương.",
+			"chain": true
 		},
 		{
 			"id": "heir_fake",

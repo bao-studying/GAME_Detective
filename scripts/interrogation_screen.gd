@@ -28,7 +28,11 @@ func _rebuild() -> void:
 	_text(str(_witness.get("name", id)), 28, C_STAMP)
 	_text(_reply)
 	if _state.can_talk(id):
+		var chain: bool = _witness.get("chain", false)
 		for q in _witness.get("questions", []):
+			# Hội thoại nối tiếp: chỉ hiện câu đã mở và chưa hỏi.
+			if chain and (not _state.is_question_open(id, q) or _state.has_asked(id, str(q.get("id", "")))):
+				continue
 			_button(str(q.get("text", "")), _on_ask.bind(str(q.get("id", ""))))
 		_text("Xuất trình vật trong túi:", 20, C_STAMP)
 		var clue_ids := _state.bag.clue_ids()
@@ -44,6 +48,10 @@ func _rebuild() -> void:
 
 func _on_ask(question_id: String) -> void:
 	_reply = _state.ask(str(_witness.get("id", "")), question_id)
+	if _witness.get("chain", false):
+		for q in _witness.get("questions", []):
+			if str(q.get("id", "")) == question_id:
+				_reply = "Thanh tra: %s\n\nCon trai: %s" % [q.get("text", ""), _reply]
 	changed.emit()
 	_rebuild.call_deferred()
 
