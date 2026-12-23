@@ -6,6 +6,9 @@ extends RefCounted
 
 const MIN_EVIDENCE := 2
 const MAX_EVIDENCE := 3
+## Công an phản hồi đơn sau từng này giây (ngẫu nhiên mỗi lần gửi).
+const REPLY_MIN := 30.0
+const REPLY_MAX := 90.0
 
 var found_clues: Array[String] = []
 var bag := Inventory.new()
@@ -18,10 +21,12 @@ var deductions: Array[String] = []
 var solved_cases: Array[String] = []
 var visited_cases: Array[String] = []
 var testimonies: Array[String] = []
+## Đơn triệu tập: id người -> {basis, status: draft|waiting|approved|rejected, left: giây chờ, read}.
+var petitions: Dictionary = {}
 ## Id nhân chứng -> ngày người đó có mặt ở văn phòng.
 var summons: Dictionary = {}
-## Nhân chứng đã đóng lại (bị đưa sai vật) đến hết ngày.
-var closed_witnesses: Array[String] = []
+## Id nhân chứng -> các vật chứng đã đưa mà họ không chịu nói (chỉ khoá đúng chủ đề đó).
+var refused: Dictionary = {}
 ## Id vụ án -> "full" | "partial" | "wrong".
 var verdicts: Dictionary = {}
 var day := 1
@@ -134,19 +139,67 @@ func ready_to_conclude(case_id: String) -> bool:
 
 # --- Giấy triệu tập và ngày ---------------------------------------------------------------
 
-## Gửi giấy cho mọi nhân chứng đã đủ điều kiện mà chưa gửi. Trả về id những người vừa được triệu tập.
-func issue_summons() -> Array[String]:
+## Viết đơn (ở ngăn kéo bàn). Căn cứ phải là vật chứng đã tìm thấy. Đơn bị từ chối thì viết lại được.
+func draft_petition(witness_id: String, clue_id: String) -> bool:
+	var status := petition_status(witness_id)
+	if InterrogationDatabase.get_witness(witness_id).is_empty() or clue_id not in found_clues:
+		return false
+	if status == "waiting" or status == "approved":
+		return false
+	petitions[witness_id] = {"basis": clue_id, "status": "draft", "left": 0.0, "read": false}
+	return true
+
+
+func petition_status(witness_id: String) -> String:
+	return str(petitions.get(witness_id, {}).get("status", ""))
+
+
+## Gửi đơn cho công an (trên máy tính).
+func send_petition(witness_id: String) -> bool:
+	if petition_status(witness_id) != "draft":
+		return false
+	petitions[witness_id]["status"] = "waiting"
+	petitions[witness_id]["left"] = randf_range(REPLY_MIN, REPLY_MAX)
+	return true
+
+
+## Đếm giờ chờ; trả về id những đơn vừa có phản hồi.
+func tick(delta: float) -> Array[String]:
 	var out: Array[String] = []
-	for w in InterrogationDatabase.all_witnesses():
-		var id := str(w.get("id", ""))
-		if summons.has(id) or str(w.get("case", "")) in solved_cases:
+	for id in petitions:
+		var p: Dictionary = petitions[id]
+		if p["status"] != "waiting":
 			continue
-		for link_id in w.get("summon_on", []):
-			if str(link_id) in deductions:
-				summons[id] = day + 1
-				out.append(id)
-				break
+		p["left"] = float(p["left"]) - delta
+		if float(p["left"]) <= 0.0:
+			var need := str(InterrogationDatabase.get_witness(str(id)).get("basis", ""))
+			p["status"] = "approved" if p["basis"] == need else "rejected"
+			p["left"] = 0.0
+			out.append(str(id))
 	return out
+
+
+func has_waiting() -> bool:
+	return petitions.values().any(func(p: Dictionary) -> bool: return p["status"] == "waiting")
+
+
+func unread_replies() -> int:
+	return petitions.values().filter(func(p: Dictionary) -> bool:
+		return p["status"] in ["approved", "rejected"] and not p["read"]).size()
+
+
+## Xem phản hồi. Đơn được duyệt: xem lần đầu thì sang ngày hôm sau và người đó có mặt ở văn phòng.
+## Trả về true nếu vừa sang ngày mới.
+func read_reply(witness_id: String) -> bool:
+	var status := petition_status(witness_id)
+	if status not in ["approved", "rejected"] or petitions[witness_id]["read"]:
+		return false
+	petitions[witness_id]["read"] = true
+	if status != "approved":
+		return false
+	day += 1
+	summons[witness_id] = day
+	return true
 
 
 func is_present(witness_id: String) -> bool:
@@ -162,23 +215,10 @@ func present_witnesses(case_id: String) -> Array[String]:
 	return out
 
 
-## Còn người đang trên đường hoặc đang đóng lại thì mới cần sang ngày.
-func can_end_day() -> bool:
-	for id in summons:
-		if not is_present(str(id)):
-			return true
-	return not closed_witnesses.is_empty()
-
-
-func end_day() -> void:
-	day += 1
-	closed_witnesses.clear()
-
-
 # --- Hỏi cung -----------------------------------------------------------------------------
 
 func can_talk(witness_id: String) -> bool:
-	return is_present(witness_id) and witness_id not in closed_witnesses
+	return is_present(witness_id)
 
 
 ## Hỏi một câu: trả về lời đáp (và ghi thẻ lời khai); "" nếu không hỏi được.
@@ -192,15 +232,21 @@ func ask(witness_id: String, question_id: String) -> String:
 	return ""
 
 
-## Xuất trình vật chứng trong túi: "new" (lời khai mới), "known", "rejected" (đóng lại), "unavailable".
+## Xuất trình vật chứng trong túi: "new" (lời khai mới), "known", "rejected" (khoá chủ đề đó), "unavailable".
 func present(witness_id: String, clue_id: String) -> String:
-	if not can_talk(witness_id) or not bag.has_item(clue_id):
+	if not can_talk(witness_id) or not bag.has_item(clue_id) or is_refused(witness_id, clue_id):
 		return "unavailable"
 	for p in InterrogationDatabase.get_witness(witness_id).get("presents", []):
 		if str(p.get("clue", "")) == clue_id:
 			return "new" if _add_testimony(str(p.get("testimony", ""))) else "known"
-	closed_witnesses.append(witness_id)
+	var list: Array = refused.get(witness_id, [])
+	list.append(clue_id)
+	refused[witness_id] = list
 	return "rejected"
+
+
+func is_refused(witness_id: String, clue_id: String) -> bool:
+	return clue_id in (refused.get(witness_id, []) as Array)
 
 
 func _add_testimony(id: String) -> bool:
@@ -242,7 +288,7 @@ func to_save() -> Dictionary:
 	return {
 		"found_clues": found_clues, "found_refs": found_refs, "pins": pins, "bag_clues": bag.clue_ids(), "deductions": deductions,
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
-		"summons": summons, "closed_witnesses": closed_witnesses, "verdicts": verdicts, "day": day,
+		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day,
 	}
 
 
@@ -254,7 +300,8 @@ func load_save(data: Dictionary) -> void:
 	_fill(solved_cases, data.get("solved_cases", []))
 	_fill(visited_cases, data.get("visited_cases", []))
 	_fill(testimonies, data.get("testimonies", []))
-	_fill(closed_witnesses, data.get("closed_witnesses", []))
+	petitions = (data.get("petitions", {}) as Dictionary).duplicate(true)
+	refused = (data.get("refused", {}) as Dictionary).duplicate(true)
 	var saved_summons: Dictionary = data.get("summons", {})
 	for id in saved_summons:
 		summons[str(id)] = int(saved_summons[id])

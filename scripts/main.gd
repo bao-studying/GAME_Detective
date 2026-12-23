@@ -27,6 +27,9 @@ var inventory_screen: InventoryScreen
 var board_screen: BoardScreen
 var accusation_screen: AccusationScreen
 var interrogation_screen: InterrogationScreen
+var petition_screen: PetitionScreen
+var mail_screen: MailScreen
+var _wait_save := 0.0
 var _location: Node
 var _traveling := false
 var _fade: ColorRect
@@ -71,7 +74,17 @@ func _ready() -> void:
 	add_child(interrogation_screen)
 	interrogation_screen.closed.connect(_on_cases_closed)
 	interrogation_screen.changed.connect(_on_interrogation_changed)
-	cases_screen.end_day_requested.connect(_on_end_day)
+	petition_screen = PetitionScreen.new()
+	petition_screen.name = "PetitionScreen"
+	add_child(petition_screen)
+	petition_screen.closed.connect(_on_cases_closed)
+	petition_screen.changed.connect(_save)
+	mail_screen = MailScreen.new()
+	mail_screen.name = "MailScreen"
+	cases_screen.add_child(mail_screen)
+	mail_screen.changed.connect(_on_mail_changed)
+	mail_screen.closed.connect(cases_screen.refresh)
+	cases_screen.mail_requested.connect(func() -> void: mail_screen.open(progress))
 	inventory_screen = InventoryScreen.new()
 	inventory_screen.name = "InventoryScreen"
 	add_child(inventory_screen)
@@ -106,8 +119,6 @@ func _ready() -> void:
 	add_child(intruder)
 
 	progress.load_save(SaveManager.load_game())
-	# File lưu cũ có thể đã đủ suy luận để triệu tập.
-	progress.issue_summons()
 	_refresh_visitors()
 	menu = MainMenu.new()
 	menu.name = "MainMenu"
@@ -181,6 +192,10 @@ func _on_use_point(action: StringName) -> void:
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
 			cases_screen.open(progress)
+		&"open_drawer":
+			player.velocity = Vector3.ZERO
+			player.set_physics_process(false)
+			petition_screen.open(progress)
 		&"open_board":
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
@@ -196,7 +211,6 @@ func _on_use_point(action: StringName) -> void:
 
 func _on_deduction_confirmed(link_id: String) -> void:
 	if progress.add_deduction(link_id):
-		_announce_summons(progress.issue_summons())
 		_save()
 
 
@@ -211,21 +225,32 @@ func _on_concluded(_case_id: String, _verdict: String) -> void:
 
 
 func _on_interrogation_changed() -> void:
-	_announce_summons(progress.issue_summons())
 	_save()
 
 
-func _on_end_day() -> void:
-	progress.end_day()
+## Gửi đơn hoặc xem phản hồi: lưu, cập nhật người đang có mặt (xem đơn đã duyệt là sang ngày mới).
+func _on_mail_changed() -> void:
 	_save()
 	_refresh_visitors()
 	cases_screen.refresh()
 
 
-func _announce_summons(ids: Array[String]) -> void:
-	for id in ids:
-		var w := InterrogationDatabase.get_witness(id)
-		hud.show_message("Đã gửi giấy triệu tập: %s (ngày mai có mặt)" % w.get("name", id), 4.0)
+## Đếm giờ công an duyệt đơn (không đếm ở trang đầu).
+func _tick_petitions(delta: float) -> void:
+	if (menu != null and menu.visible) or not progress.has_waiting():
+		return
+	var answered := progress.tick(delta)
+	_wait_save += delta
+	if answered.is_empty() and _wait_save < 5.0:
+		return
+	_wait_save = 0.0
+	_save()
+	if not answered.is_empty():
+		hud.show_message("Công an đã phản hồi. Kiểm tra mail trên máy tính.", 4.0)
+		if cases_screen.visible:
+			cases_screen.refresh()
+		if mail_screen.visible:
+			mail_screen.refresh()
 
 
 ## Đặt những người đang có mặt theo giấy triệu tập vào văn phòng (hiện trường thì không có ai).
@@ -318,7 +343,8 @@ func _change_location(scene_path: String, start: Vector3, yaw_deg: float, messag
 	_traveling = false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_tick_petitions(delta)
 	_update_hint()
 	for zone in _zones:
 		if not is_instance_valid(zone):
@@ -429,7 +455,7 @@ func _toggle_notebook() -> void:
 	if notebook.visible:
 		notebook.close()
 		return
-	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -493,7 +519,7 @@ func _toggle_bag() -> void:
 	if inventory_screen.visible:
 		inventory_screen.close()
 		return
-	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -547,7 +573,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:

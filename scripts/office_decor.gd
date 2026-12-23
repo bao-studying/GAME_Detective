@@ -597,6 +597,15 @@ func _build_ceiling() -> void:
 ## Manh mối khai báo trong data/clues.json.
 func _build_interactables() -> void:
 	var hw := OFFICE_W / 2.0
+	# Ngăn kéo bàn làm việc (phía ghế ngồi): viết đơn triệu tập.
+	var drawer_use := UsePoint.new()
+	drawer_use.name = "DrawerUse"
+	drawer_use.action = &"open_drawer"
+	drawer_use.prompt_text = "Mở ngăn kéo"
+	drawer_use.reach = 2.0
+	drawer_use.size = Vector3(0.6, 0.7, 0.3)
+	drawer_use.position = DESK_POS + Vector3(-0.82, 0.4, 0.55)
+	add_child(drawer_use)
 	# Văn phòng không có vật chứng: mọi vật chứng nằm ở hiện trường (xem house_decor.gd).
 	# Nhấn D trước bảng chứng cứ để xem tiến trình của màn (bảng mở rộng toàn màn hình).
 	var board_use := UsePoint.new()

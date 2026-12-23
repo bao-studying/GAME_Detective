@@ -7,7 +7,8 @@ signal closed
 ## Bấm "Tắt máy" ở menu Start: main lưu game rồi quay về trang đầu.
 signal menu_requested
 signal travel_requested(case_data: Dictionary)
-signal end_day_requested
+## Mở hộp mail công an.
+signal mail_requested
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
 const C_BG := Color(0.04, 0.07, 0.10)
@@ -29,7 +30,7 @@ var _title: Label
 var _meta: Label
 var _file_scroll: ScrollContainer
 var _file_box: VBoxContainer
-var _end_day: Button
+var _mail: Button
 var _progress: Label
 var _go: Button
 var _theme: Theme
@@ -56,7 +57,7 @@ func open(state: CaseProgress) -> void:
 	visible = true
 
 
-## Vẽ lại hồ sơ đang xem (sau khi sang ngày mới).
+## Vẽ lại (sau khi sang ngày mới hoặc có mail).
 func refresh() -> void:
 	_show_detail()
 
@@ -246,7 +247,8 @@ func _show_detail() -> void:
 	_empty_label.visible = not has
 	_go.visible = has
 	_progress.text = ""
-	_end_day.visible = has and _state.can_end_day()
+	var unread := _state.unread_replies()
+	_mail.text = "Mail công an (%d mới)" % unread if unread > 0 else "Mail công an"
 	if not has:
 		return
 	var c: Dictionary = _cases[_selected]
@@ -267,11 +269,14 @@ func _show_detail() -> void:
 	elif _state.ready_to_conclude(cid):
 		notes.append("ĐỦ ĐIỀU KIỆN KẾT LUẬN (bảng, phím D)")
 		color = C_AMBER
-	for id in _state.summons:
+	for id in _state.petitions:
 		var w := InterrogationDatabase.get_witness(str(id))
-		if str(w.get("case", "")) == cid and cid not in _state.solved_cases:
-			var arrival := "đang chờ" if _state.is_present(str(id)) else "đến ngày %d" % int(_state.summons[id])
-			notes.append("%s: %s" % [w.get("name", id), arrival])
+		if str(w.get("case", "")) != cid or cid in _state.solved_cases:
+			continue
+		if _state.is_present(str(id)):
+			notes.append("%s: đang chờ ở văn phòng" % w.get("name", id))
+		elif _state.petition_status(str(id)) == "waiting":
+			notes.append("%s: đơn chờ duyệt" % w.get("name", id))
 	if not notes.is_empty():
 		lines += "\n" + "  ·  ".join(notes)
 	_progress.add_theme_color_override("font_color", color)
@@ -528,11 +533,10 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	_go.visible = false
 	_go.pressed.connect(_on_go_pressed)
 	row.add_child(_go)
-	_end_day = _flat_button("Kết thúc ngày", false)
-	_end_day.custom_minimum_size = Vector2(180, 44)
-	_end_day.visible = false
-	_end_day.pressed.connect(func() -> void: end_day_requested.emit())
-	row.add_child(_end_day)
+	_mail = _flat_button("Mail công an", false)
+	_mail.custom_minimum_size = Vector2(230, 44)
+	_mail.pressed.connect(func() -> void: mail_requested.emit())
+	row.add_child(_mail)
 
 	# Ngày, tiến độ hồ sơ, giấy triệu tập: chiếm phần trống giữa các nút và đồng hồ (tối đa hai dòng).
 	_progress = Label.new()

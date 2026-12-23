@@ -292,27 +292,28 @@
 				"question": "Kẻ lạ đột nhập là ai?",
 				"suspects": [
 					{
-						"id": "suspect_acquaintance",
-						"name": "Một người quen gia chủ, đến đòi tiền"
+						"id": "suspect_barman",
+						"name": "Chủ quán bar Mỏ Neo"
 					},
 					{
-						"id": "suspect_harbour",
-						"name": "Một người từ khu bến tàu, đến xoá dấu vết người làm chứng"
+						"id": "suspect_watchman",
+						"name": "Người gác đêm bến tàu"
 					},
 					{
-						"id": "suspect_thief",
-						"name": "Một tên trộm vặt, tiện tay lấy đồ"
+						"id": "suspect_brother",
+						"name": "Em trai gia chủ"
 					}
 				],
-				"culprit": "suspect_harbour",
+				"culprit": "suspect_barman",
 				"proof": [
-					"clue_office_phone",
 					"clue_office_drawer",
-					"clue_office_folder"
+					"clue_torn_cloth",
+					"clue_office_folder",
+					"clue_office_phone"
 				],
 				"min_proof": 2,
 				"endings": {
-					"full": "Đúng người, chứng cứ vững. Kẻ lạ đến từ bến tàu và đang xoá dấu vết người làm chứng. Màn 1 hoàn thành.",
+					"full": "Đúng người, chứng cứ vững. Chủ quán bar Mỏ Neo đã đột nhập để lấy tên người làm chứng. Màn 1 hoàn thành.",
 					"partial": "Đúng người, nhưng chứng cứ còn mỏng. Hắn bị tạm giữ, vụ án khép lại với nhiều câu hỏi bỏ ngỏ.",
 					"wrong": "Người bị buộc tội có chứng cứ ngoại phạm. Kẻ thật đã kịp rời thành phố."
 				}

@@ -32,9 +32,10 @@ func _rebuild() -> void:
 		if clue_ids.is_empty():
 			_text("Trong túi không có vật chứng nào.", 18)
 		for clue_id in clue_ids:
-			_button("Xuất trình: %s" % CaseProgress.clue_item(str(clue_id))["name"], _on_present.bind(str(clue_id)))
-	else:
-		_text("Người này không muốn nói thêm hôm nay.", 19, C_STAMP)
+			var b := _button("Xuất trình: %s" % CaseProgress.clue_item(str(clue_id))["name"], _on_present.bind(str(clue_id)))
+			if _state.is_refused(id, str(clue_id)):
+				b.disabled = true
+				b.text += "  (họ không chịu nói)"
 	_button("Kết thúc hỏi cung", close)
 
 

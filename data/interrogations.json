@@ -1,22 +1,91 @@
 {
-	"version": 1,
+	"version": 2,
 	"witnesses": [
 		{
-			"id": "witness_test_a",
+			"id": "witness_barman",
 			"case": "case_demo_house",
-			"name": "Nhân chứng thử nghiệm A",
-			"summon_on": ["link_call_from_harbour"],
-			"greeting": "(Lời thử nghiệm, chờ chốt cốt truyện) Tôi nhận được giấy triệu tập. Anh cần hỏi gì?",
+			"name": "Chủ quán bar Mỏ Neo",
+			"basis": "clue_office_drawer",
+			"greeting": "(Lời tạm) Công an bảo tôi tới. Quán tôi còn phải mở cửa, hỏi nhanh đi.",
 			"questions": [
-				{"id": "q_where", "text": "Đêm đó anh ở đâu?", "answer": "Tôi ở nhà cả đêm.", "testimony": "testimony_a_home"}
+				{
+					"id": "q0",
+					"text": "Đêm đó anh ở đâu?",
+					"answer": "Tôi đóng quán lúc một giờ rồi về ngủ.",
+					"testimony": "testimony_barman_q0"
+				}
 			],
 			"presents": [
-				{"clue": "clue_office_drawer", "testimony": "testimony_a_bar", "reply": "Hộp diêm đó... được rồi, đêm đó tôi có ghé quán bar ở bến tàu."}
+				{
+					"clue": "clue_office_drawer",
+					"testimony": "testimony_barman_p0",
+					"reply": "Diêm quán tôi phát cho ai chẳng được."
+				},
+				{
+					"clue": "clue_torn_cloth",
+					"testimony": "testimony_barman_p1",
+					"reply": "Cái áo len đó... tôi vứt rồi."
+				}
 			],
-			"refuse_text": "Tôi không biết gì về thứ đó. Hôm nay tôi không nói thêm nữa.",
+			"refuse_text": "Tôi không biết thứ đó. Đừng hỏi chuyện này nữa.",
 			"testimonies": {
-				"testimony_a_home": "nói đã ở nhà cả đêm.",
-				"testimony_a_bar": "thừa nhận đêm đó có ghé quán bar ở bến tàu."
+				"testimony_barman_q0": "nói đóng quán lúc một giờ rồi về ngủ.",
+				"testimony_barman_p0": "nói diêm của quán phát cho bất cứ ai.",
+				"testimony_barman_p1": "lỡ lời rằng đã vứt một cái áo len."
+			}
+		},
+		{
+			"id": "witness_watchman",
+			"case": "case_demo_house",
+			"name": "Người gác đêm bến tàu",
+			"basis": "clue_office_phone",
+			"greeting": "(Lời tạm) Tôi gác bến hai mươi năm. Đêm sương thì tôi không nghe điện thoại.",
+			"questions": [
+				{
+					"id": "q0",
+					"text": "Đêm đó ông nghe thấy gì?",
+					"answer": "Sương dày, không tàu nào vào bến. Vậy mà còi vẫn kéo.",
+					"testimony": "testimony_watchman_q0"
+				}
+			],
+			"presents": [
+				{
+					"clue": "clue_office_phone",
+					"testimony": "testimony_watchman_p0",
+					"reply": "Hồi còi ấy... lần trước tôi nghe, sáng ra mất một người."
+				}
+			],
+			"refuse_text": "Cái đó tôi không dính vào.",
+			"testimonies": {
+				"testimony_watchman_q0": "nói đêm đó không tàu vào bến nhưng vẫn có còi.",
+				"testimony_watchman_p0": "nói đã từng nghe hồi còi ấy trước một vụ mất tích."
+			}
+		},
+		{
+			"id": "witness_brother",
+			"case": "case_demo_house",
+			"name": "Em trai gia chủ",
+			"basis": "clue_cigar_butt",
+			"greeting": "(Lời tạm) Anh tôi đâu rồi? Sao lại gọi tôi mà không đi tìm anh ấy?",
+			"questions": [
+				{
+					"id": "q0",
+					"text": "Lần cuối anh gặp gia chủ là khi nào?",
+					"answer": "Tuần trước. Chúng tôi cãi nhau chuyện tiền.",
+					"testimony": "testimony_brother_q0"
+				}
+			],
+			"presents": [
+				{
+					"clue": "clue_cigar_butt",
+					"testimony": "testimony_brother_p0",
+					"reply": "Đúng thuốc tôi hút. Được rồi, tối đó tôi có ghé, lúc chín giờ. Anh ấy còn ở nhà."
+				}
+			],
+			"refuse_text": "Tôi không biết gì về cái đó.",
+			"testimonies": {
+				"testimony_brother_q0": "nói gặp gia chủ lần cuối tuần trước, cãi nhau chuyện tiền.",
+				"testimony_brother_p0": "thừa nhận có ghé nhà lúc chín giờ tối hôm đó."
 			}
 		}
 	]
