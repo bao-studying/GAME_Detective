@@ -97,7 +97,7 @@
 		{
 			"id": "heir_real",
 			"case": "case_demo_house",
-			"name": "Trần Minh Khang",
+			"name": "Trần Văn Khải",
 			"basis": "heir_mail",
 			"hidden": true,
 			"no_papers": true,
@@ -135,7 +135,7 @@
 		{
 			"id": "heir_fake",
 			"case": "case_demo_house",
-			"name": "Trần Minh Khang",
+			"name": "Trần Văn Khải",
 			"basis": "heir_mail",
 			"hidden": true,
 			"no_papers": true,
