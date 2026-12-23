@@ -332,12 +332,25 @@ func _play_open() -> void:
 
 # --- Thẻ vật chứng -----------------------------------------------------------------------
 
+## Mọi thẻ có thể lên bảng của vụ đang mở: vật chứng, đồ đối chiếu, lời khai, hồ sơ nhân vật.
+func _card_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id in _data.get("layout", {}):
+		out.append(str(id))
+	for w in InterrogationDatabase.all_witnesses():
+		if str(w.get("case", "")) != case_id:
+			continue
+		out.append("who_%s" % w.get("id", ""))
+		for t in w.get("testimonies", {}):
+			out.append(str(t))
+	return out
+
 func _rebuild_cards() -> void:
 	for id in _holders:
 		(_holders[id] as Node).queue_free()
 	_holders.clear()
 	for id in _state.pins:
-		if (_data.get("layout", {}) as Dictionary).has(id):
+		if str(id) in _card_ids():
 			_add_card(str(id))
 	_redraw()
 
@@ -352,15 +365,20 @@ func _refresh_tray() -> void:
 	for c in _tray_box.get_children():
 		_tray_box.remove_child(c)
 		c.queue_free()
-	for id in _data.get("layout", {}):
-		var key := str(id)
-		var is_ref := key.begins_with("ref_")
-		if _state.pins.has(key) or not (key in _state.found_refs if is_ref else _state.bag.has_item(key)):
+	for key in _card_ids():
+		if _state.pins.has(key) or not (_state.bag.has_item(key) if CaseProgress.is_bag_card(key) else _state.has_card(key)):
 			continue
+		var info := CaseProgress.card_info(key)
+		var label := str(info.get("name", key))
+		if key.begins_with("testimony_"):
+			var words := str(info.get("description", ""))
+			label = "Lời khai: %s…" % words.left(28)
+		elif key.begins_with("who_"):
+			label = "Hồ sơ: " + label
 		var b := Button.new()
-		b.text = "+ " + str(ClueDatabase.get_clue(key).get("name", key))
+		b.text = "+ " + label
 		b.custom_minimum_size = Vector2(0, 54)
-		var bg := C_REF if is_ref else C_PAPER
+		var bg := _card_color(key)
 		b.add_theme_stylebox_override("normal", _flat(bg, 6, Color(0.55, 0.45, 0.28), 2))
 		b.add_theme_stylebox_override("hover", _flat(bg.lightened(0.15), 6, C_AMBER, 2))
 		b.add_theme_stylebox_override("pressed", _flat(C_AMBER, 6, C_AMBER, 2))
@@ -373,7 +391,7 @@ func _refresh_tray() -> void:
 		_tray_box.add_child(b)
 	if _tray_box.get_child_count() == 0:
 		var l := Label.new()
-		l.text = "Khay trống. Vật chứng trong túi và đồ đã xem xét sẽ hiện ở đây."
+		l.text = "Khay trống. Vật chứng trong túi, đồ đã xem, lời khai và hồ sơ sẽ hiện ở đây."
 		l.add_theme_color_override("font_color", C_DIM)
 		l.add_theme_font_size_override("font_size", 19)
 		_tray_box.add_child(l)
@@ -424,9 +442,18 @@ func _after_change() -> void:
 	board_changed.emit()
 
 
+func _card_color(id: String) -> Color:
+	if id.begins_with("ref_"):
+		return C_REF
+	if id.begins_with("testimony_"):
+		return Color(0.95, 0.83, 0.72)
+	if id.begins_with("who_"):
+		return Color(0.82, 0.88, 0.72)
+	return C_PAPER
+
+
 func _make_card(id: String) -> Control:
-	var is_ref := id.begins_with("ref_")
-	var clue := ClueDatabase.get_clue(id)
+	var clue := CaseProgress.card_info(id)
 	var holder := Control.new()
 	holder.custom_minimum_size = CARD_SIZE
 	holder.size = CARD_SIZE
@@ -436,7 +463,7 @@ func _make_card(id: String) -> Control:
 	var card := PanelContainer.new()
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := C_REF if is_ref else C_PAPER
+	var bg := _card_color(id)
 	var border := Color(0.55, 0.45, 0.28)
 	card.add_theme_stylebox_override("panel", _flat(bg, 4, border, 2))
 	holder.add_child(card)
@@ -451,11 +478,20 @@ func _make_card(id: String) -> Control:
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(v)
-	v.add_child(_card_label("ĐỐI CHIẾU" if is_ref else "VẬT CHỨNG %d" % int(clue.get("no", 0)), 15, C_STAMP))
+	v.add_child(_card_label(str(clue.get("header", "")), 15, C_STAMP))
 	var n := _card_label(str(clue.get("name", id)), 17, C_INK)
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # tên dài không làm thẻ phình ra
 	v.add_child(n)
-	v.add_child(_card_label(str(clue.get("area", "")), 15, C_INK.lightened(0.4)))
+	if id.begins_with("who_"):
+		# Ảnh chân dung: để trống cho tới khi có ảnh.
+		var photo := ColorRect.new()
+		photo.color = Color(0.45, 0.43, 0.38)
+		photo.custom_minimum_size = Vector2(46, 40)
+		photo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(photo)
+	else:
+		v.add_child(_card_label(str(clue.get("area", "")), 15, C_INK.lightened(0.4)))
 	var d := _card_label(str(clue.get("description", "")), 15, C_INK.lightened(0.15))
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.max_lines_visible = 2
@@ -596,7 +632,7 @@ func _release_at(pos: Vector2) -> void:
 
 
 func _read(id: String) -> void:
-	var card := ClueDatabase.get_clue(id)
+	var card := CaseProgress.card_info(id)
 	_say("%s: %s" % [card.get("name", id), card.get("description", "")], 6.0)
 
 
@@ -629,7 +665,7 @@ func _try_link(a: String, b: String) -> void:
 	if id in _state.deductions:
 		_say("Hai thứ này đã đối chiếu xong.")
 		return
-	_conclusion.open(link, ClueDatabase.get_clue(a), ClueDatabase.get_clue(b))
+	_conclusion.open(link, CaseProgress.card_info(a), CaseProgress.card_info(b))
 
 
 ## Chọn đúng câu kết luận trên màn chọn.

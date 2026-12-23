@@ -32,7 +32,9 @@
 				"testimony_barman_q0": "nói đóng quán lúc một giờ rồi về ngủ.",
 				"testimony_barman_p0": "nói diêm của quán phát cho bất cứ ai.",
 				"testimony_barman_p1": "lỡ lời rằng đã vứt một cái áo len."
-			}
+			},
+			"role": "Chủ quán bar",
+			"profile": "Chủ quán Mỏ Neo ở bến tàu."
 		},
 		{
 			"id": "witness_watchman",
@@ -59,7 +61,9 @@
 			"testimonies": {
 				"testimony_watchman_q0": "nói đêm đó không tàu vào bến nhưng vẫn có còi.",
 				"testimony_watchman_p0": "nói đã từng nghe hồi còi ấy trước một vụ mất tích."
-			}
+			},
+			"role": "Người gác đêm",
+			"profile": "Gác bến tàu hai mươi năm."
 		},
 		{
 			"id": "witness_brother",
@@ -86,7 +90,9 @@
 			"testimonies": {
 				"testimony_brother_q0": "nói gặp gia chủ lần cuối tuần trước, cãi nhau chuyện tiền.",
 				"testimony_brother_p0": "thừa nhận có ghé nhà lúc chín giờ tối hôm đó."
-			}
+			},
+			"role": "Em trai gia chủ",
+			"profile": "Người nhà của gia chủ."
 		}
 	]
 }

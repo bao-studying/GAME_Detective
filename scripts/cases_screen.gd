@@ -9,6 +9,8 @@ signal menu_requested
 signal travel_requested(case_data: Dictionary)
 ## Mở hộp mail công an.
 signal mail_requested
+## Xem lại trang truyện nhân vật.
+signal stories_requested
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
 const C_BG := Color(0.04, 0.07, 0.10)
@@ -537,6 +539,10 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	_mail.custom_minimum_size = Vector2(230, 44)
 	_mail.pressed.connect(func() -> void: mail_requested.emit())
 	row.add_child(_mail)
+	var people := _flat_button("Nhân vật", false)
+	people.custom_minimum_size = Vector2(170, 44)
+	people.pressed.connect(func() -> void: stories_requested.emit())
+	row.add_child(people)
 
 	# Ngày, tiến độ hồ sơ, giấy triệu tập: chiếm phần trống giữa các nút và đồng hồ (tối đa hai dòng).
 	_progress = Label.new()

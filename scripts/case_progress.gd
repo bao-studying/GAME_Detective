@@ -21,6 +21,10 @@ var deductions: Array[String] = []
 var solved_cases: Array[String] = []
 var visited_cases: Array[String] = []
 var testimonies: Array[String] = []
+## Nhân chứng đã trình giấy tờ (thẻ hồ sơ "who_<id>").
+var profiles: Array[String] = []
+## Trang truyện đã xem (id nhân vật).
+var stories_seen: Array[String] = []
 ## Đơn triệu tập: id người -> {basis, status: draft|waiting|approved|rejected, left: giây chờ, read}.
 var petitions: Dictionary = {}
 ## Id nhân chứng -> ngày người đó có mặt ở văn phòng.
@@ -59,8 +63,8 @@ func add_reference(id: String) -> bool:
 func pin(id: String, pos: Vector2) -> bool:
 	if pins.has(id):
 		return false
-	if id.begins_with("ref_"):
-		if id not in found_refs:
+	if not is_bag_card(id):
+		if not has_card(id):
 			return false
 	else:
 		if not bag.has_item(id):
@@ -84,7 +88,7 @@ func pin_pos(id: String) -> Vector2:
 func unpin(id: String) -> bool:
 	if not pins.has(id):
 		return false
-	if not id.begins_with("ref_"):
+	if is_bag_card(id):
 		if bag.is_full():
 			return false
 		bag.add(clue_item(id))
@@ -108,9 +112,59 @@ func _pin_linked_cards() -> void:
 				move_pin(id, Vector2((float(n[0]) - 0.11) / 0.78, (float(n[1]) - 0.035) / 0.735))
 
 
-## Thẻ trên bảng đã mở chưa (vật chứng hoặc vật đối chiếu).
+## Thẻ trên bảng đã mở chưa (vật chứng, vật đối chiếu, lời khai, hồ sơ).
 func has_card(id: String) -> bool:
-	return id in found_clues or id in found_refs
+	if id.begins_with("who_"):
+		return id.trim_prefix("who_") in profiles
+	return id in found_clues or id in found_refs or id in testimonies
+
+
+## Chỉ vật chứng mới chiếm chỗ trong túi.
+static func is_bag_card(id: String) -> bool:
+	return id.begins_with("clue_")
+
+
+## Nội dung một thẻ trên bảng: name, area, description, header.
+static func card_info(id: String) -> Dictionary:
+	if id.begins_with("who_"):
+		var w := InterrogationDatabase.get_witness(id.trim_prefix("who_"))
+		return {"header": "HỒ SƠ", "name": w.get("name", id), "area": w.get("role", ""), "description": w.get("profile", "")}
+	if id.begins_with("testimony_"):
+		for w in InterrogationDatabase.all_witnesses():
+			var cards: Dictionary = w.get("testimonies", {})
+			if cards.has(id):
+				return {"header": "LỜI KHAI", "name": w.get("name", "?"), "area": "", "description": cards[id]}
+	var clue := ClueDatabase.get_clue(id).duplicate()
+	clue["header"] = "ĐỐI CHIẾU" if id.begins_with("ref_") else "VẬT CHỨNG %d" % int(clue.get("no", 0))
+	return clue
+
+
+## Người có mặt trình giấy tờ: nhận thẻ hồ sơ. True nếu là thẻ mới.
+func receive_papers(witness_id: String) -> bool:
+	if not is_present(witness_id) or witness_id in profiles:
+		return false
+	profiles.append(witness_id)
+	return true
+
+
+# --- Trang truyện ---------------------------------------------------------------------------
+
+## Trang đã mở theo mốc (tính từ vật chứng đã tìm thấy, nên file lưu cũ cũng có).
+func unlocked_stories() -> Array[String]:
+	var out: Array[String] = []
+	for s in StoryDatabase.all_stories():
+		if str(s.get("milestone", "")) in found_clues:
+			out.append(str(s.get("id", "")))
+	return out
+
+
+func unseen_stories() -> Array[String]:
+	return unlocked_stories().filter(func(id: String) -> bool: return id not in stories_seen)
+
+
+func see_story(id: String) -> void:
+	if id not in stories_seen:
+		stories_seen.append(id)
 
 
 func add_deduction(id: String) -> bool:
@@ -288,6 +342,7 @@ func to_save() -> Dictionary:
 	return {
 		"found_clues": found_clues, "found_refs": found_refs, "pins": pins, "bag_clues": bag.clue_ids(), "deductions": deductions,
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
+		"profiles": profiles, "stories_seen": stories_seen,
 		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day,
 	}
 
@@ -300,6 +355,8 @@ func load_save(data: Dictionary) -> void:
 	_fill(solved_cases, data.get("solved_cases", []))
 	_fill(visited_cases, data.get("visited_cases", []))
 	_fill(testimonies, data.get("testimonies", []))
+	_fill(profiles, data.get("profiles", []))
+	_fill(stories_seen, data.get("stories_seen", []))
 	petitions = (data.get("petitions", {}) as Dictionary).duplicate(true)
 	refused = (data.get("refused", {}) as Dictionary).duplicate(true)
 	var saved_summons: Dictionary = data.get("summons", {})

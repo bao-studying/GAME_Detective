@@ -285,6 +285,29 @@
 							"text": "Nên hỏi ở quán bar in trên hộp diêm."
 						}
 					]
+				},
+				{
+					"id": "link_brother_lie",
+					"a": "testimony_brother_q0",
+					"b": "clue_cigar_butt",
+					"title": "Lời khai không khớp",
+					"question": "Em trai nói tuần trước mới gặp. Đầu lọc ở sân sau cho thấy điều gì?",
+					"options": [
+						{
+							"text": "Lời khai đáng ngờ: đầu lọc còn ẩm cho thấy vừa có người hút thuốc ở sân, không phải từ tuần trước.",
+							"correct": true
+						},
+						{
+							"text": "Lời khai đúng: đầu lọc đã nằm ở sân từ tuần trước.",
+							"reject": "Đầu lọc còn ẩm, không thể nằm đó cả tuần."
+						},
+						{
+							"text": "Đầu lọc chứng minh người em là thủ phạm.",
+							"reject": "Một đầu lọc chưa cho biết ai đã làm gì, chỉ cho biết có người vừa ở đó."
+						}
+					],
+					"conclusion": "Lời khai \"gặp lần cuối tuần trước\" của người em đáng ngờ.",
+					"fills": []
 				}
 			],
 			"accusation": {

@@ -15,6 +15,9 @@ func open(state: CaseProgress, witness_id: String) -> void:
 	_state = state
 	_witness = InterrogationDatabase.get_witness(witness_id)
 	_reply = str(_witness.get("greeting", ""))
+	if _state.receive_papers(witness_id):
+		_reply += "\n\n(Người này trình giấy tờ. Thẻ hồ sơ đã vào khay của bảng chứng cứ.)"
+		changed.emit()
 	_rebuild()
 	visible = true
 

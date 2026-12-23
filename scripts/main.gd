@@ -29,6 +29,7 @@ var accusation_screen: AccusationScreen
 var interrogation_screen: InterrogationScreen
 var petition_screen: PetitionScreen
 var mail_screen: MailScreen
+var story_screen: StoryScreen
 var _wait_save := 0.0
 var _location: Node
 var _traveling := false
@@ -85,6 +86,12 @@ func _ready() -> void:
 	mail_screen.changed.connect(_on_mail_changed)
 	mail_screen.closed.connect(cases_screen.refresh)
 	cases_screen.mail_requested.connect(func() -> void: mail_screen.open(progress))
+	story_screen = StoryScreen.new()
+	story_screen.name = "StoryScreen"
+	add_child(story_screen)
+	story_screen.changed.connect(_save)
+	story_screen.closed.connect(_on_story_closed)
+	cases_screen.stories_requested.connect(func() -> void: story_screen.open_list(progress))
 	inventory_screen = InventoryScreen.new()
 	inventory_screen.name = "InventoryScreen"
 	add_child(inventory_screen)
@@ -455,7 +462,7 @@ func _toggle_notebook() -> void:
 	if notebook.visible:
 		notebook.close()
 		return
-	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or story_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -509,6 +516,17 @@ func _examine(item: Interactable) -> void:
 		return
 	_save()
 	hud.show_message(tr("Tìm thấy manh mối: %s (đã cho vào túi)") % clue_name)
+	var pages := progress.unseen_stories()
+	if not pages.is_empty():
+		player.velocity = Vector3.ZERO
+		player.set_physics_process(false)
+		story_screen.open(progress, pages[0])
+
+
+## Đóng trang truyện: trả quyền điều khiển, trừ khi đang xem lại từ máy tính.
+func _on_story_closed() -> void:
+	if not cases_screen.visible:
+		player.set_physics_process(true)
 
 
 func _save() -> void:
@@ -519,7 +537,7 @@ func _toggle_bag() -> void:
 	if inventory_screen.visible:
 		inventory_screen.close()
 		return
-	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or story_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -573,7 +591,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or story_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:

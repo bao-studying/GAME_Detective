@@ -1,0 +1,54 @@
+{
+	"version": 1,
+	"stories": [
+		{
+			"id": "witness_brother",
+			"milestone": "clue_cigar_butt",
+			"title": "Em trai gia chủ",
+			"panels": [
+				{
+					"image": "res://art/story/witness_brother_1.png",
+					"caption": "(Lời tạm) Hàng xóm kể gia chủ có một người em trai."
+				},
+				{
+					"image": "res://art/story/witness_brother_2.png",
+					"caption": "(Lời tạm) Có người nghe hai anh em to tiếng vì chuyện tiền."
+				},
+				{
+					"image": "res://art/story/witness_brother_3.png",
+					"caption": "(Lời tạm) Người em hút loại thuốc đắt tiền."
+				}
+			]
+		},
+		{
+			"id": "witness_barman",
+			"milestone": "clue_office_drawer",
+			"title": "Chủ quán bar Mỏ Neo",
+			"panels": [
+				{
+					"image": "res://art/story/witness_barman_1.png",
+					"caption": "(Lời tạm) Quán Mỏ Neo nằm sát bến tàu."
+				},
+				{
+					"image": "res://art/story/witness_barman_2.png",
+					"caption": "(Lời tạm) Hộp diêm của quán có in hình mỏ neo."
+				}
+			]
+		},
+		{
+			"id": "witness_watchman",
+			"milestone": "clue_office_phone",
+			"title": "Người gác đêm bến tàu",
+			"panels": [
+				{
+					"image": "res://art/story/witness_watchman_1.png",
+					"caption": "(Lời tạm) Đêm đó sương phủ kín bến."
+				},
+				{
+					"image": "res://art/story/witness_watchman_2.png",
+					"caption": "(Lời tạm) Chỉ người gác đêm còn thức khi tiếng còi vang lên."
+				}
+			]
+		}
+	]
+}
