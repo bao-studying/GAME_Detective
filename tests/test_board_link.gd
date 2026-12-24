@@ -46,6 +46,17 @@ func _initialize() -> void:
 	board._try_link(A, B)
 	check(not board._conclusion.visible, "đã đối chiếu xong thì không mở lại")
 
+	# Nhiều thẻ thì thẻ nhỏ lại, gỡ bớt thì to ra.
+	check(board._zoom_for(3) < 1.0 and board._zoom_for(20) < board._zoom_for(10), "thẻ nhỏ dần khi ghim nhiều")
+	check(is_equal_approx(board._cards.scale.x, board._zoom_for(3)), "lớp thẻ đã thu nhỏ")
+
+	# Kéo thả thật trên thẻ đã thu nhỏ: kéo từ ghim đỏ sang thẻ kia mở màn đối chiếu.
+	board._press_at(board._pin_pos(A))
+	check(board._drag_from == A, "bấm trúng ghim đỏ")
+	board._drag_to(board._pin_pos(WRONG) + Vector2(0, 30))
+	board._release_at(board._pin_pos(WRONG) + Vector2(0, 30))
+	check(board._conclusion.visible, "thả lên thẻ kia thì mở đối chiếu")
+
 	print("OK" if _fails == 0 else "%d lỗi" % _fails)
 	quit(1 if _fails else 0)
 

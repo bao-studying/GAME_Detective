@@ -19,6 +19,8 @@ const CARD_SIZE := Vector2(184, 146)
 const PIN_POINT := Vector2(92, 7)
 const PIN_GRAB := 30.0
 const CLOSE_RECT := Rect2(144, 0, 40, 40)
+## Cỡ thẻ theo số thẻ đang ghim: [ghim tối đa, tỉ lệ]. Thẻ nhỏ lại thì mặt bảng rộng ra.
+const ZOOM_STEPS := [[8, 0.82], [14, 0.72], [999, 0.64]]
 const TRAY_H := 74.0
 const PAD_W := 320.0
 const C_WOOD := Color(0.20, 0.12, 0.07)
@@ -45,6 +47,7 @@ var _strings: _StringLayer
 var _catcher: _StringLayer
 var _holders := {}          # id -> Control (thẻ + ghim), chỉ các thẻ đang ghim
 var _cards: Control
+var _zoom := 0.82
 var _overlay: _StringLayer
 var _tray: PanelContainer
 var _tray_box: HBoxContainer
@@ -295,13 +298,35 @@ func _layout() -> void:
 	_redraw()
 
 
-## Vùng di chuyển của góc trên-trái một thẻ.
+func _zoom_for(count: int) -> float:
+	for step in ZOOM_STEPS:
+		if count <= int(step[0]):
+			return float(step[1])
+	return float(ZOOM_STEPS[-1][1])
+
+
+## Đổi cỡ toàn bộ thẻ. Vị trí lưu theo tỉ lệ 0..1 nên thẻ tự giãn ra theo bảng.
+func _set_zoom(count: int) -> void:
+	_zoom = _zoom_for(count)
+	_cards.scale = Vector2(_zoom, _zoom)
+	if visible:
+		for id in _holders:
+			_place(str(id))
+
+
+## Vùng di chuyển của góc trên-trái một thẻ (toạ độ bảng).
 func _range() -> Vector2:
-	return (_catcher.size - CARD_SIZE).max(Vector2.ONE)
+	return (_catcher.size - CARD_SIZE * _zoom).max(Vector2.ONE)
 
 
+## Lớp thẻ bị thu nhỏ theo _zoom nên vị trí trong lớp phải chia lại cho _zoom.
 func _place(id: String) -> void:
-	(_holders[id] as Control).position = _catcher.position + _state.pin_pos(id) * _range()
+	(_holders[id] as Control).position = (_catcher.position + _state.pin_pos(id) * _range()) / _zoom
+
+
+## Đổi một điểm trên bảng sang toạ độ riêng của thẻ (tính cả thu nhỏ và độ nghiêng).
+func _to_card(h: Control, pos: Vector2) -> Vector2:
+	return h.get_transform().affine_inverse() * (pos / _zoom)
 
 
 func _redraw() -> void:
@@ -330,6 +355,7 @@ func _rebuild_cards() -> void:
 	for id in _state.pins:
 		if str(id) in CaseProgress.case_card_ids(case_id):
 			_add_card(str(id))
+	_set_zoom(_holders.size())
 	_redraw()
 
 
@@ -378,7 +404,8 @@ func _free_spot() -> Vector2:
 			var free := true
 			for id in _state.pins:
 				var other := _state.pin_pos(str(id)) * range_
-				if Rect2(other, CARD_SIZE).grow(4).intersects(Rect2(Vector2(x, y), CARD_SIZE)):
+				var size := CARD_SIZE * _zoom
+				if Rect2(other, size).grow(4).intersects(Rect2(Vector2(x, y), size)):
 					free = false
 					break
 			if free:
@@ -390,7 +417,9 @@ func _free_spot() -> Vector2:
 
 
 func _pin(id: String) -> void:
+	_set_zoom(_holders.size() + 1)   # nới bảng trước rồi mới tìm chỗ trống
 	if not _state.pin(id, _free_spot()):
+		_set_zoom(_holders.size())
 		return
 	_add_card(id)
 	_place(id)
@@ -402,6 +431,7 @@ func _unpin(id: String) -> void:
 		return
 	(_holders[id] as Node).queue_free()
 	_holders.erase(id)
+	_set_zoom(_holders.size())
 	_after_change()
 
 
@@ -556,8 +586,8 @@ func _press_at(pos: Vector2) -> void:
 	ids.sort_custom(func(a: String, b: String) -> bool: return (_holders[a] as Node).get_index() > (_holders[b] as Node).get_index())
 	for id in ids:
 		var h: Control = _holders[id]
-		var local := h.get_transform().affine_inverse() * pos
-		if local.distance_to(PIN_POINT) <= PIN_GRAB:
+		var local := _to_card(h, pos)
+		if local.distance_to(PIN_POINT) <= PIN_GRAB / _zoom:   # vùng chạm ghim không nhỏ theo thẻ
 			_drag_from = str(id)
 			_drag_pos = pos
 			_redraw()
@@ -567,7 +597,7 @@ func _press_at(pos: Vector2) -> void:
 				_unpin(str(id))
 				return
 			_move_id = str(id)
-			_grab = pos - h.position
+			_grab = pos - h.position * _zoom
 			_cards.move_child(h, -1)
 			return
 
@@ -612,7 +642,7 @@ func _card_at(pos: Vector2, skip := "") -> String:
 	var best_i := -1
 	for id in _holders:
 		var h: Control = _holders[id]
-		var local := h.get_transform().affine_inverse() * pos
+		var local := _to_card(h, pos)
 		if id != skip and h.get_index() > best_i and Rect2(Vector2.ZERO, CARD_SIZE).grow(8).has_point(local):
 			best = str(id)
 			best_i = h.get_index()
