@@ -26,9 +26,8 @@ var _idea_button: GlassButton
 var _idea_text := ""
 var _announced := ""
 var _hint_key := ""
-## Chú thích phía trên: đứng gần thì biết bấm vào sẽ mở / nhặt cái gì.
-var _caption: PanelContainer
-var _caption_label: Label
+## Chú thích giữa màn hình: đứng gần thì biết bấm vào sẽ mở / nhặt cái gì.
+var _caption: Label
 
 
 func _ready() -> void:
@@ -108,8 +107,8 @@ func _build_message() -> void:
 	_message.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_message.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.offset_top = 88
-	_message.offset_bottom = 88
+	_message.offset_top = 20
+	_message.offset_bottom = 20
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_message.add_child(Glass.new(28.0))
 	var margin := MarginContainer.new()
@@ -128,26 +127,20 @@ func _build_message() -> void:
 	$UIRoot.add_child(_message)
 
 
+## Chữ nhỏ giữa màn hình, không nền, không viền; chỉ có bóng mảnh để đọc được trên tường sáng.
 func _build_caption() -> void:
-	_caption = PanelContainer.new()
+	_caption = Label.new()
 	_caption.name = "Caption"
-	_caption.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	_caption.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_caption.set_anchors_preset(Control.PRESET_CENTER)
 	_caption.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_caption.offset_top = 20
-	_caption.offset_bottom = 20
+	_caption.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_caption.add_child(Glass.new(28.0))
-	var margin := MarginContainer.new()
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
-	for side in ["top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
-	_caption.add_child(margin)
-	_caption_label = Label.new()
-	_caption_label.add_theme_constant_override("outline_size", 6)
-	margin.add_child(_caption_label)
+	_caption.add_theme_font_size_override("font_size", 18)
+	_caption.add_theme_color_override("font_color", Color.WHITE)
+	_caption.add_theme_constant_override("outline_size", 0)
+	_caption.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	_caption.add_theme_constant_override("shadow_offset_x", 1)
+	_caption.add_theme_constant_override("shadow_offset_y", 1)
 	_caption.modulate.a = 0.0
 	$UIRoot.add_child(_caption)
 
@@ -155,8 +148,8 @@ func _build_caption() -> void:
 ## "" để ẩn.
 func set_caption(text: String) -> void:
 	_caption.modulate.a = 0.0 if text.is_empty() else 1.0
-	if _caption_label.text != text:
-		_caption_label.text = text
+	if _caption.text != text:
+		_caption.text = text
 		_caption.reset_size()
 
 
