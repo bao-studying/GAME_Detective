@@ -77,7 +77,9 @@ func _ready() -> void:
 	interrogation_screen = InterrogationScreen.new()
 	interrogation_screen.name = "InterrogationScreen"
 	add_child(interrogation_screen)
-	interrogation_screen.closed.connect(_on_cases_closed)
+	interrogation_screen.closed.connect(func() -> void:
+		hud.set_controls_visible(true)
+		_on_cases_closed())
 	interrogation_screen.changed.connect(_on_interrogation_changed)
 	petition_screen = PetitionScreen.new()
 	petition_screen.name = "PetitionScreen"
@@ -237,6 +239,7 @@ func _on_use_point(action: StringName) -> void:
 			if String(action).begins_with(OfficeVisitor.ACTION_PREFIX):
 				player.velocity = Vector3.ZERO
 				player.set_physics_process(false)
+				hud.set_controls_visible(false)
 				interrogation_screen.open(progress, String(action).trim_prefix(OfficeVisitor.ACTION_PREFIX))
 
 
