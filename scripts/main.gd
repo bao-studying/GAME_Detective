@@ -110,7 +110,6 @@ func _ready() -> void:
 	add_child(inventory_screen)
 	inventory_screen.setup(progress.bag)
 	inventory_screen.closed.connect(_on_cases_closed)
-	inventory_screen.drop_requested.connect(_on_drop_requested)
 	inventory_screen.hold_requested.connect(_hold)
 	var held_view := HeldItemView.new()
 	held_view.name = "HeldItemView"
@@ -421,7 +420,7 @@ func _change_location(scene_path: String, start: Vector3, yaw_deg: float, messag
 	tw.tween_property(_fade, "color:a", 1.0, 0.35)
 	await tw.finished
 	_zones.clear()
-	# Rời đi thì tự gom lại đồ đã ném; vật chứng không còn chỗ vẫn lấy lại được ở hiện vật gốc.
+	# Rời đi thì tự gom lại đồ đã ném; món không còn chỗ thì bỏ đi.
 	for node in get_tree().get_nodes_in_group("thrown_items"):
 		if not _restore(node as ThrownItem):
 			node.queue_free()
@@ -649,7 +648,7 @@ func _update_hint() -> void:
 	var pick_icon := ""
 	var pick := _nearest_pick_up()
 	if pick != null:
-		pick_icon = "look" if String(pick.clue_id).begins_with("ref_") else "pick"
+		pick_icon = "look" if _is_examine(pick) else "pick"
 	var use_icon := ""
 	var use := _nearest_use()
 	if use != null:
@@ -657,13 +656,20 @@ func _update_hint() -> void:
 	hud.set_actions(pick_icon, use_icon, not held_id.is_empty())
 	var lines: Array[String] = []
 	if pick != null:
-		var verb := "Xem" if String(pick.clue_id).begins_with("ref_") else "Nhặt"
+		var verb := "Nhặt"
+		if _is_examine(pick):
+			verb = "Xem" if String(pick.clue_id).begins_with("ref_") else "Ghi chép"
 		lines.append("%s: %s" % [verb, pick.display_name])
 	if use is DialogueTrigger:
 		lines.append("Nói chuyện: %s" % (use as DialogueTrigger).display_name)
 	elif use != null and use.has_method("prompt"):
 		lines.append(str(use.call("prompt")))
 	hud.set_caption("  ·  ".join(lines))
+
+
+## Vật ở hiện trường chỉ xem và ghi chép; công cụ và đồ đã ném mới nhặt lên.
+func _is_examine(item: Interactable) -> bool:
+	return item.kind == Interactable.Kind.OBJECT and not item is ThrownItem
 
 
 ## Trang manh mối trong cuốn sổ (sổ lấy từ ngăn kéo ở văn phòng).
@@ -706,24 +712,11 @@ func _examine(item: Interactable) -> void:
 			_save()
 		hud.show_message("%s: %s" % [clue_name, clue.get("description", "")], 6.0)
 		return
-	var bag := progress.bag
-	if progress.pins.has(id):
-		hud.show_message("%s đang được ghim trên bảng ở văn phòng." % clue_name)
-		return
-	if id in progress.found_clues:
-		# Đã bỏ ra khỏi túi trước đó: nhặt lại vào túi nếu còn chỗ.
-		if not bag.has_item(id) and not bag.is_full():
-			bag.add(CaseProgress.clue_item(id))
-			_save()
-			hud.show_message("Đã bỏ lại vào túi: %s" % clue_name)
-		else:
-			hud.show_message(tr("Đã có trong sổ: %s") % clue_name)
-		return
 	if not progress.add_clue(id):
-		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ để thu thập." % [bag.count(), Inventory.CAPACITY])
+		hud.show_message(tr("Đã có trong sổ: %s") % clue_name)
 		return
 	_save()
-	hud.show_message(tr("Tìm thấy manh mối: %s (đã cho vào túi)") % clue_name)
+	hud.show_message(tr("Đã ghi vào sổ tay: %s") % clue_name)
 
 
 ## Đóng trang truyện: trả quyền điều khiển, trừ khi đang xem lại từ máy tính.
@@ -745,12 +738,6 @@ func _toggle_bag() -> void:
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
 	inventory_screen.open()
-
-
-func _on_drop_requested(item_id: String) -> void:
-	progress.bag.remove(item_id)
-	_save()
-	hud.show_message("Đã bỏ khỏi túi. Vẫn còn ghi trong sổ tay; chạm lại vật để nhặt lại.")
 
 
 func _talk(npc: DialogueTrigger) -> void:

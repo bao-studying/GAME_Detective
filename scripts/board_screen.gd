@@ -1,8 +1,8 @@
 class_name BoardScreen
 extends CanvasLayer
 ## Bảng chứng cứ ở văn phòng (nhấn D để xem): mở rộng ra toàn màn hình, hiện tiến trình của màn đang chơi.
-## - Không có ô cố định: chọn món ở khay (túi đồ, đồ đã xem xét) để ghim, kéo thân thẻ để đặt tuỳ ý,
-##   kéo từ ghim đỏ sang thẻ khác để đối chiếu, bấm X để gỡ (vật chứng về túi).
+## - Không có ô cố định: chọn món ở khay (ghi chú trong sổ, đồ đã xem xét) để ghim, kéo thân thẻ để đặt tuỳ ý,
+##   kéo từ ghim đỏ sang thẻ khác để đối chiếu, bấm X để gỡ (thẻ về khay).
 ## - Đối chiếu → Chọn câu kết luận → Ghi bảng: kéo chỉ từ thẻ này sang thẻ kia; cặp ăn khớp thì mở 3–4 lựa chọn
 ##   (ConclusionScreen), chọn đúng mới ghi vào góc "Sự thật vụ án". Thẻ "đối chiếu" là đồ trong nhà.
 ## - Điền đủ các ô chính thì mở nút "Kết luận vụ án": sang màn buộc tội (AccusationScreen).
@@ -276,7 +276,7 @@ func _build_pad() -> void:
 	v.add_child(_final_btn)
 
 
-## Khay dưới bảng: những món có thể ghim (vật chứng trong túi, đồ trong nhà đã xem xét).
+## Khay dưới bảng: những thẻ có thể ghim (ghi chú vật chứng, đồ trong nhà đã xem xét).
 func _build_tray() -> void:
 	_tray = PanelContainer.new()
 	_tray.add_theme_stylebox_override("panel", _flat(Color(0.14, 0.09, 0.05, 0.92), 8, Color(0.36, 0.22, 0.11), 2))
@@ -366,7 +366,7 @@ func _refresh_tray() -> void:
 		_tray_box.remove_child(c)
 		c.queue_free()
 	for key in _card_ids():
-		if _state.pins.has(key) or not (_state.bag.has_item(key) if CaseProgress.is_bag_card(key) else _state.has_card(key)):
+		if _state.pins.has(key) or not _state.has_card(key):
 			continue
 		var info := CaseProgress.card_info(key)
 		var label := str(info.get("name", key))
@@ -391,7 +391,7 @@ func _refresh_tray() -> void:
 		_tray_box.add_child(b)
 	if _tray_box.get_child_count() == 0:
 		var l := Label.new()
-		l.text = "Khay trống. Vật chứng trong túi, đồ đã xem, lời khai và hồ sơ sẽ hiện ở đây."
+		l.text = "Khay trống. Ghi chú trong sổ, đồ đã xem, lời khai và hồ sơ sẽ hiện ở đây."
 		l.add_theme_color_override("font_color", C_DIM)
 		l.add_theme_font_size_override("font_size", 19)
 		_tray_box.add_child(l)
@@ -428,7 +428,6 @@ func _pin(id: String) -> void:
 
 func _unpin(id: String) -> void:
 	if not _state.unpin(id):
-		_say("Túi đã đầy. Bỏ bớt đồ trong túi (phím B) rồi mới gỡ được.", 4.0)
 		return
 	(_holders[id] as Node).queue_free()
 	_holders.erase(id)

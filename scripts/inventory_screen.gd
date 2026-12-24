@@ -1,9 +1,8 @@
 class_name InventoryScreen
 extends CanvasLayer
-## Giỏ đồ: hình túi đeo chéo bên trái, bảy ô đồ bên phải, bấm vào ô để xem mô tả; vật chứng có thể "Bỏ ra khỏi túi".
+## Giỏ đồ: hình túi đeo chéo bên trái, bảy ô đồ bên phải, bấm vào ô để xem mô tả.
 
 signal closed
-signal drop_requested(item_id: String)
 signal hold_requested(item_id: String)
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
@@ -21,7 +20,6 @@ var _slots: Array[Button] = []
 var _count: Label
 var _name: Label
 var _desc: Label
-var _drop: Button
 var _hold: Button
 ## Id món đang cầm trên tay ("" là tay không).
 var held_id := ""
@@ -166,10 +164,6 @@ func _build_ui() -> void:
 	_hold.custom_minimum_size = Vector2(0, 64)
 	_hold.pressed.connect(_on_hold)
 	rv.add_child(_hold)
-	_drop = _button("Bỏ ra khỏi túi", false)
-	_drop.custom_minimum_size = Vector2(0, 56)
-	_drop.pressed.connect(_on_drop)
-	rv.add_child(_drop)
 
 
 func _refresh() -> void:
@@ -184,13 +178,12 @@ func _refresh() -> void:
 		b.disabled = i >= _inv.count()
 		if i < _inv.count():
 			var it := _inv.items[i]
-			b.text = ("Vật chứng #%d\n%s" % [it.get("no", 0), it["name"]]) if it["kind"] == "clue" else "Công cụ\n%s" % it["name"]
+			b.text = "Công cụ\n%s" % it["name"]
 		else:
 			b.text = "(trống)"
 	var has := _selected >= 0
 	_name.text = _inv.items[_selected]["name"] if has else "Chọn một món để xem"
 	_desc.text = str(_inv.items[_selected].get("desc", "")) if has else ""
-	_drop.visible = has and _inv.items[_selected]["kind"] == "clue"
 	_hold.visible = has
 	if has:
 		_hold.text = "Cất lại vào giỏ" if _inv.items[_selected]["id"] == held_id else "Cầm trên tay"
@@ -206,11 +199,6 @@ func _on_hold() -> void:
 		var id := str(_inv.items[_selected]["id"])
 		hold_requested.emit("" if id == held_id else id)
 		close()
-
-
-func _on_drop() -> void:
-	if _selected >= 0 and _selected < _inv.count():
-		drop_requested.emit(str(_inv.items[_selected]["id"]))
 
 
 func _button(text: String, primary: bool) -> Button:

@@ -11,6 +11,7 @@ var _fails := 0
 
 func _init() -> void:
 	test_every_clue_is_at_the_crime_scene()
+	test_clues_are_notes_not_items()
 	test_conclude_needs_main_fields()
 	test_summons_arrive_next_day()
 	test_present_right_and_wrong_item()
@@ -41,6 +42,17 @@ func test_every_clue_is_at_the_crime_scene() -> void:
 		check(str(ClueDatabase.get_clue(id).get("area", "")) in areas, "%s phải nằm ở hiện trường" % id)
 
 
+func test_clues_are_notes_not_items() -> void:
+	var p := CaseProgress.new()
+	var ids: Array = DeductionDatabase.get_case(CASE)["layout"].keys().filter(func(id: String) -> bool: return id.begins_with("clue_"))
+	for id in ids:
+		check(p.add_clue(id), "ghi được " + id)
+	check(p.bag.count() == 0, "vật chứng không vào túi")
+	check(p.pin(ids[0], Vector2(0.5, 0.5)), "dán ghi chú lên bảng")
+	check(p.unpin(ids[0]) and p.pin(ids[0], Vector2.ZERO), "gỡ rồi dán lại được")
+	check(not p.pin("clue_chua_ghi", Vector2.ZERO), "chưa ghi thì không dán được")
+
+
 func test_conclude_needs_main_fields() -> void:
 	var p := CaseProgress.new()
 	p.add_deduction("link_stranger_in_house")
@@ -69,9 +81,9 @@ func test_present_right_and_wrong_item() -> void:
 	var p := _ready_case()
 	check(p.present(WITNESS, "clue_office_drawer") == "unavailable", "chưa đến thì không hỏi được")
 	_summon(p)
-	p.bag.remove("clue_office_drawer")
-	check(p.present(WITNESS, "clue_office_drawer") == "unavailable", "không có trong túi thì không xuất trình được")
-	p.bag.add(CaseProgress.clue_item("clue_office_drawer"))
+	p.found_clues.erase("clue_office_drawer")
+	check(p.present(WITNESS, "clue_office_drawer") == "unavailable", "chưa ghi vào sổ thì không đọc ra được")
+	p.add_clue("clue_office_drawer")
 	check(p.present(WITNESS, "clue_office_drawer") == "new", "đưa đúng thì có lời khai mới")
 	check(p.present(WITNESS, "clue_office_drawer") == "known", "đưa lại không thêm trùng")
 	check(p.present(WITNESS, "clue_office_safe") == "rejected", "đưa sai thì khoá chủ đề đó")
@@ -98,7 +110,7 @@ func test_save_round_trip_and_old_save() -> void:
 	p.visit(CASE)
 	_summon(p)
 	p.ask(WITNESS, "q0")
-	p.bag.remove("clue_cigar_butt")
+	p.pin("clue_cigar_butt", Vector2(0.2, 0.3))
 	# Đi qua JSON như file lưu thật (số thành float).
 	var data: Dictionary = JSON.parse_string(JSON.stringify(p.to_save()))
 	var q := CaseProgress.new()
@@ -106,7 +118,7 @@ func test_save_round_trip_and_old_save() -> void:
 	check(q.day == 2 and q.has_visited(CASE), "giữ ngày và cờ đã đến")
 	check(WITNESS in q.present_witnesses(CASE), "giữ giấy triệu tập")
 	check(q.testimonies == p.testimonies, "giữ lời khai")
-	check(q.found_clues == p.found_clues and q.bag.clue_ids() == p.bag.clue_ids(), "giữ vật chứng và túi")
+	check(q.found_clues == p.found_clues and q.pins.has("clue_cigar_butt"), "giữ ghi chú và thẻ trên bảng")
 	var old := CaseProgress.new()
 	old.load_save({"found_clues": ["clue_cigar_butt"], "deductions": [], "solved_cases": []})
-	check(old.day == 1 and old.bag.has_item("clue_cigar_butt"), "file lưu cũ vẫn đọc được")
+	check(old.day == 1 and "clue_cigar_butt" in old.found_clues and old.bag.count() == 0, "file lưu cũ vẫn đọc được")

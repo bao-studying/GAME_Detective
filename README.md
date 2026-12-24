@@ -5,7 +5,7 @@ Cốt truyện noir u tối, nét vẽ hoạt hoạ nhẹ nhàng. Mục tiêu: P
 
 > Trạng thái hiện tại: **khung dự án + không gian chính là Văn phòng thám tử** (`scenes/locations/detective_office.tscn`,
 > dựng bởi `scripts/office_decor.gd`): bàn máy chữ, bảng chứng cứ dây đỏ, tủ hồ sơ, két sắt, cửa kính "DETECTIVE RONK".
-> Nhặt đèn pin vàng cạnh cửa ra vào (phím R bật/tắt, F nhặt/thu thập), xem bảng chứng cứ. Mọi vật chứng nằm ở hiện trường, không ở văn phòng.
+> Nhặt đèn pin vàng cạnh cửa ra vào (phím R bật/tắt, F nhặt/ghi chép), xem bảng chứng cứ. Mọi vật chứng nằm ở hiện trường, không ở văn phòng.
 > Đèn pin và bàn tay cầm đèn góc nhìn thứ nhất: `scripts/flashlight_mesh.gd` (mô hình) + `scripts/flashlight_viewmodel.gd`.
 > Căn nhà phố cũ (`scenes/locations/crime_area.tscn`) vẫn còn trong repo nhưng không còn nằm trong `main.tscn`.
 
@@ -13,7 +13,7 @@ Cốt truyện noir u tối, nét vẽ hoạt hoạ nhẹ nhàng. Mục tiêu: P
 
 1. Cài [Godot 4.7.1](https://godotengine.org/download) (bản thường, không cần .NET).
 2. Mở `project.godot`, nhấn **F5**.
-3. Điều khiển: mũi tên để di chuyển; `Q`/`E` xoay; `W`/`S` nhìn lên/xuống; `F` nhặt đồ/thu thập vật chứng; `D` tương tác (công tắc đèn, NPC, sự kiện); `R` bật/tắt đèn pin; `G` ném món đang cầm (nhặt đèn pin khi tay không, hoặc lấy đồ từ ngăn kéo, là cầm luôn; muốn đổi món thì mở giỏ rồi bấm "Cầm trên tay"); `V` đổi góc nhìn; sổ tay và đơn triệu tập lấy từ ngăn kéo bàn ở văn phòng (đứng trước bàn nhấn `D`, `←`/`→` chọn, `D` lấy), cầm trên tay rồi nhấn `D` để mở (sổ tay mở thẳng trang manh mối); đứng trước bảng chứng cứ ở văn phòng nhấn `D` để mở bảng (kéo chỉ đỏ nối các vật chứng ăn khớp).
+3. Điều khiển: mũi tên để di chuyển; `Q`/`E` xoay; `W`/`S` nhìn lên/xuống; `F` nhặt đồ, ghi chép vật chứng vào sổ tay (không mang vật chứng theo); `D` tương tác (công tắc đèn, NPC, sự kiện); `R` bật/tắt đèn pin; `G` ném món đang cầm (nhặt đèn pin khi tay không, hoặc lấy đồ từ ngăn kéo, là cầm luôn; muốn đổi món thì mở giỏ rồi bấm "Cầm trên tay"); `V` đổi góc nhìn; sổ tay và đơn triệu tập lấy từ ngăn kéo bàn ở văn phòng (đứng trước bàn nhấn `D`, `←`/`→` chọn, `D` lấy), cầm trên tay rồi nhấn `D` để mở (sổ tay mở thẳng trang manh mối); đứng trước bảng chứng cứ ở văn phòng nhấn `D` để mở bảng (kéo chỉ đỏ nối các vật chứng ăn khớp).
    Trên điện thoại (màn hình nằm ngang): đặt ngón tay vào nửa trái màn hình, joystick ảo xuất hiện đúng chỗ chạm
    và nhích theo ngón tay; chạm vào vật để khám xét.
 

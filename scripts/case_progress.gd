@@ -1,6 +1,6 @@
 class_name CaseProgress
 extends RefCounted
-## Toàn bộ tiến trình vụ án ở một chỗ: vật chứng, túi, suy luận, cờ "đã đến", ngày, giấy triệu tập,
+## Toàn bộ tiến trình vụ án ở một chỗ: ghi chú vật chứng trong sổ, túi công cụ, suy luận, cờ "đã đến", ngày, giấy triệu tập,
 ## lời khai và kết quả buộc tội. Máy tính, bảng chứng cứ, hỏi cung và màn buộc tội cùng đọc từ đây.
 ## Không đụng tới giao diện và file: main.gd lo lưu (to_save) và tải (load_save).
 
@@ -13,7 +13,6 @@ const REPLY_MAX := 8.0
 var found_clues: Array[String] = []
 var bag := Inventory.new()
 ## Thẻ đang ghim trên bảng: id -> [x, y] (tỉ lệ 0..1 trong vùng ghim). Thứ tự khoá = thứ tự chồng thẻ.
-## Vật chứng đã ghim không còn nằm trong túi.
 var pins: Dictionary = {}
 ## Vật đối chiếu đã xem (đồ trong nhà), không chiếm chỗ trong túi.
 var found_refs: Array[String] = []
@@ -45,17 +44,15 @@ var marks: Dictionary = {}
 var roles: Dictionary = {}
 
 
-static func clue_item(id: String) -> Dictionary:
-	var clue := ClueDatabase.get_clue(id)
-	return {"id": id, "name": str(clue.get("name", id)), "kind": "clue", "desc": str(clue.get("description", "")), "no": int(clue.get("no", 0))}
+static func clue_name(id: String) -> String:
+	return str(ClueDatabase.get_clue(id).get("name", id))
 
 
-## Thu thập vật chứng: ghi vào sổ và cho vào túi. False nếu đã có hoặc túi đầy.
+## Phát hiện vật chứng: chỉ ghi vào sổ tay, không mang hiện vật theo. False nếu đã ghi rồi.
 func add_clue(id: String) -> bool:
-	if id in found_clues or bag.is_full():
+	if id in found_clues:
 		return false
 	found_clues.append(id)
-	bag.add(clue_item(id))
 	return true
 
 
@@ -68,17 +65,10 @@ func add_reference(id: String) -> bool:
 
 # --- Ghim thẻ lên bảng ----------------------------------------------------------------------
 
-## Vật chứng phải đang trong túi (ghim thì trả chỗ); vật đối chiếu phải đã xem xét.
+## Dán ghi chú (hoặc thẻ đã xem, lời khai, hồ sơ) lên bảng.
 func pin(id: String, pos: Vector2) -> bool:
-	if pins.has(id):
+	if pins.has(id) or not has_card(id):
 		return false
-	if not is_bag_card(id):
-		if not has_card(id):
-			return false
-	else:
-		if not bag.has_item(id):
-			return false
-		bag.remove(id)
 	move_pin(id, pos)
 	return true
 
@@ -93,16 +83,9 @@ func pin_pos(id: String) -> Vector2:
 	return Vector2(float(p[0]), float(p[1]))
 
 
-## Gỡ thẻ: vật chứng quay về túi. False nếu không có ghim hoặc túi đầy.
+## Gỡ thẻ: quay về khay. False nếu chưa ghim.
 func unpin(id: String) -> bool:
-	if not pins.has(id):
-		return false
-	if is_bag_card(id):
-		if bag.is_full():
-			return false
-		bag.add(clue_item(id))
-	pins.erase(id)
-	return true
+	return pins.erase(id)
 
 
 ## File lưu từ bản bảng cố định: tự ghim các thẻ đã nối để chỉ đỏ không biến mất.
@@ -117,7 +100,6 @@ func _pin_linked_cards() -> void:
 				var n: Array = layout.get(id, [0.5, 0.5])
 				if pins.has(id) or not has_card(id):
 					continue
-				bag.remove(id)
 				move_pin(id, Vector2((float(n[0]) - 0.11) / 0.78, (float(n[1]) - 0.035) / 0.735))
 
 
@@ -126,11 +108,6 @@ func has_card(id: String) -> bool:
 	if id.begins_with("who_"):
 		return id.trim_prefix("who_") in profiles
 	return id in found_clues or id in found_refs or id in testimonies
-
-
-## Chỉ vật chứng mới chiếm chỗ trong túi.
-static func is_bag_card(id: String) -> bool:
-	return id.begins_with("clue_")
 
 
 ## Nội dung một thẻ trên bảng: name, area, description, header.
@@ -415,9 +392,9 @@ func draft_by_brand(typed: String) -> bool:
 	return true
 
 
-## Xuất trình vật chứng trong túi: "new" (lời khai mới), "known", "rejected" (khoá chủ đề đó), "unavailable".
+## Đọc ghi chú vật chứng cho người đang hỏi: "new" (lời khai mới), "known", "rejected" (khoá chủ đề đó), "unavailable".
 func present(witness_id: String, clue_id: String) -> String:
-	if not can_talk(witness_id) or not bag.has_item(clue_id) or is_refused(witness_id, clue_id):
+	if not can_talk(witness_id) or clue_id not in found_clues or is_refused(witness_id, clue_id):
 		return "unavailable"
 	for p in InterrogationDatabase.get_witness(witness_id).get("presents", []):
 		if str(p.get("clue", "")) == clue_id:
@@ -469,7 +446,7 @@ func accuse(case_id: String, suspect_id: String, evidence: Array) -> String:
 
 func to_save() -> Dictionary:
 	return {
-		"found_clues": found_clues, "found_refs": found_refs, "pins": pins, "bag_clues": bag.clue_ids(), "deductions": deductions,
+		"found_clues": found_clues, "found_refs": found_refs, "pins": pins, "deductions": deductions,
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
 		"profiles": profiles, "stories_seen": stories_seen,
 		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day, "heir": heir, "asked": asked, "marks": marks, "roles": roles,
@@ -499,15 +476,11 @@ func load_save(data: Dictionary) -> void:
 	marks = (data.get("marks", {}) as Dictionary).duplicate()
 	roles = (data.get("roles", {}) as Dictionary).duplicate()
 	check_heir_mail()
-	for id in data.get("bag_clues", found_clues):
-		if not bag.is_full() and str(id) in found_clues:
-			bag.add(clue_item(str(id)))
 	if data.has("pins"):
 		var saved_pins: Dictionary = data["pins"]
 		for id in saved_pins:
 			if has_card(str(id)):
 				move_pin(str(id), Vector2(float(saved_pins[id][0]), float(saved_pins[id][1])))
-				bag.remove(str(id))
 	else:
 		_pin_linked_cards()
 

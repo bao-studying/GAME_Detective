@@ -1,7 +1,7 @@
 class_name InterrogationScreen
 extends CanvasLayer
 ## Hỏi cung dạng phụ đề: chữ chạy ngay trên cảnh, không khung, bấm để sang câu tiếp.
-## Không có lựa chọn: thám tử lần lượt hỏi các câu đã mở, rồi tự đưa ra vật chứng liên quan đang có trong túi.
+## Không có lựa chọn: thám tử lần lượt hỏi các câu đã mở, rồi tự đưa ra ghi chú vật chứng liên quan trong sổ.
 ## Luật nằm ở CaseProgress; lời khai chỉ được ghi khi câu trả lời hiện ra.
 
 ## Lời khai hoặc trạng thái nhân chứng thay đổi (main lưu game và xét giấy triệu tập).
@@ -78,7 +78,7 @@ func open(state: CaseProgress, witness_id: String) -> void:
 			_say(_who(), str(q.get("answer", "")), _ask.bind(str(q.get("id", ""))))
 		for p in _presentable():
 			var clue_id := str(p.get("clue", ""))
-			_say(DETECTIVE, "(Đưa ra: %s)" % CaseProgress.clue_item(clue_id)["name"])
+			_say(DETECTIVE, "(Đọc ghi chú: %s)" % CaseProgress.clue_name(clue_id))
 			_say(_who(), str(p.get("reply", "")), _present.bind(clue_id))
 	visible = true
 	_advance()
@@ -97,10 +97,10 @@ func _who() -> String:
 	return "Con trai" if _witness.get("chain", false) else str(_witness.get("name", ""))
 
 
-## Vật trong túi mà người này có lời đáp (khi không nói lại thì bỏ vật đã khai rồi).
+## Ghi chú trong sổ mà người này có lời đáp (khi không nói lại thì bỏ vật đã khai rồi).
 func _presentable() -> Array:
 	return (_witness.get("presents", []) as Array).filter(func(p: Dictionary) -> bool:
-		return _state.bag.has_item(str(p.get("clue", ""))) \
+		return str(p.get("clue", "")) in _state.found_clues \
 				and (_replay or str(p.get("testimony", "")) not in _state.testimonies))
 
 

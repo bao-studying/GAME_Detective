@@ -32,7 +32,7 @@ func _build_form() -> void:
 		b.button_group = group
 	_text("Chọn %d đến %d chứng cứ:" % [CaseProgress.MIN_EVIDENCE, CaseProgress.MAX_EVIDENCE], 20, C_STAMP)
 	for clue_id in _state.found_clues:
-		var b := _button(str(CaseProgress.clue_item(clue_id)["name"]), func() -> void: pass)
+		var b := _button(CaseProgress.clue_name(clue_id), func() -> void: pass)
 		b.toggle_mode = true
 		b.toggled.connect(_on_evidence.bind(clue_id, b))
 	_submit = _button("Nộp lời buộc tội", _on_submit)
