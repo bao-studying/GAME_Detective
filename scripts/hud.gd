@@ -26,6 +26,9 @@ var _idea_button: GlassButton
 var _idea_text := ""
 var _announced := ""
 var _hint_key := ""
+## Chú thích phía trên: đứng gần thì biết bấm vào sẽ mở / nhặt cái gì.
+var _caption: PanelContainer
+var _caption_label: Label
 
 
 func _ready() -> void:
@@ -42,6 +45,7 @@ func _ready() -> void:
 	set_actions("", "", false)
 	_build_bag_button()
 	_build_message()
+	_build_caption()
 	_hints = HBoxContainer.new()
 	_hints.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hints.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -104,8 +108,8 @@ func _build_message() -> void:
 	_message.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_message.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.offset_top = 20
-	_message.offset_bottom = 20
+	_message.offset_top = 88
+	_message.offset_bottom = 88
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_message.add_child(Glass.new(28.0))
 	var margin := MarginContainer.new()
@@ -122,6 +126,38 @@ func _build_message() -> void:
 	margin.add_child(_message_label)
 	_message.modulate.a = 0.0
 	$UIRoot.add_child(_message)
+
+
+func _build_caption() -> void:
+	_caption = PanelContainer.new()
+	_caption.name = "Caption"
+	_caption.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_caption.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_caption.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_caption.offset_top = 20
+	_caption.offset_bottom = 20
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption.add_child(Glass.new(28.0))
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	for side in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	_caption.add_child(margin)
+	_caption_label = Label.new()
+	_caption_label.add_theme_constant_override("outline_size", 6)
+	margin.add_child(_caption_label)
+	_caption.modulate.a = 0.0
+	$UIRoot.add_child(_caption)
+
+
+## "" để ẩn.
+func set_caption(text: String) -> void:
+	_caption.modulate.a = 0.0 if text.is_empty() else 1.0
+	if _caption_label.text != text:
+		_caption_label.text = text
+		_caption.reset_size()
 
 
 ## Lời nhắn mới thì tự hiện một lần; bấm bóng đèn để xem lại.
@@ -148,7 +184,7 @@ func set_bag_count(n: int, capacity: int) -> void:
 
 ## Ẩn cụm nút và gợi ý khi đang ở cảnh cận (ngăn kéo).
 func set_controls_visible(shown: bool) -> void:
-	for node in [_pick_button, _use_button, _throw_button, _hints]:
+	for node in [_pick_button, _use_button, _throw_button, _hints, _caption]:
 		node.visible = shown
 	_idea_button.modulate.a = 1.0 if shown else 0.0
 	joystick.modulate.a = 1.0 if shown else 0.0

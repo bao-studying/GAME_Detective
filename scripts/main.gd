@@ -655,6 +655,15 @@ func _update_hint() -> void:
 	if use != null:
 		use_icon = "talk" if use is DialogueTrigger else "use"
 	hud.set_actions(pick_icon, use_icon, not held_id.is_empty())
+	var lines: Array[String] = []
+	if pick != null:
+		var verb := "Xem" if String(pick.clue_id).begins_with("ref_") else "Nhặt"
+		lines.append("%s: %s" % [verb, pick.display_name])
+	if use is DialogueTrigger:
+		lines.append("Nói chuyện: %s" % (use as DialogueTrigger).display_name)
+	elif use != null and use.has_method("prompt"):
+		lines.append(str(use.call("prompt")))
+	hud.set_caption("  ·  ".join(lines))
 
 
 ## Trang manh mối trong cuốn sổ (sổ lấy từ ngăn kéo ở văn phòng).
