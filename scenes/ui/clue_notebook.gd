@@ -99,8 +99,7 @@ func _make_row(id: String) -> Button:
 	row.toggle_mode = true
 	row.button_group = _group
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var number := int(ClueDatabase.get_clue(id).get("no", 0))
-	row.text = ("%d.  " % number if number > 0 else "•  ") + CaseProgress.card_label(id)
+	row.text = CaseProgress.card_label(id)
 	if _state.pins.has(id):
 		row.text += "  (trên bảng)"
 	row.clip_text = true

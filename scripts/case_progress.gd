@@ -121,7 +121,7 @@ static func card_info(id: String) -> Dictionary:
 			if cards.has(id):
 				return {"header": "LỜI KHAI", "name": w.get("name", "?"), "area": "", "description": cards[id]}
 	var clue := ClueDatabase.get_clue(id).duplicate()
-	clue["header"] = "ĐỐI CHIẾU" if id.begins_with("ref_") else "VẬT CHỨNG %d" % int(clue.get("no", 0))
+	clue["header"] = "ĐỐI CHIẾU" if id.begins_with("ref_") else "VẬT CHỨNG"
 	return clue
 
 
