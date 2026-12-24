@@ -9,6 +9,8 @@ const MAX_WIDTH := 760.0
 ## Chừa hai bên cho nút giỏ đồ / nút đóng.
 const SIDE_ROOM := 260.0
 
+const ITALIC := preload("res://art/fonts/OpenSans-Italic.ttf")
+
 var label := Label.new()
 
 
@@ -26,8 +28,11 @@ func _init() -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Font mặc định của Godot: dễ đọc, đủ dấu tiếng Việt.
-	label.add_theme_font_override("font", ThemeDB.fallback_font)
+	# Chữ nghiêng, nét vừa (theo ảnh mẫu của chủ dự án); đủ dấu tiếng Việt.
+	var font := FontVariation.new()
+	font.base_font = ITALIC
+	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 500}
+	label.add_theme_font_override("font", font)
 	# Màn điện thoại thu nhỏ cả khung 1280x720 nên chữ cần to hơn.
 	label.add_theme_font_size_override("font_size", 28 if DisplayServer.is_touchscreen_available() else 22)
 	label.add_theme_color_override("font_color", TEXT_COLOR)
