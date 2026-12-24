@@ -248,6 +248,10 @@ func _on_use_point(action: StringName) -> void:
 			_change_location(OFFICE_SCENE, OFFICE_START, 180.0, "Về văn phòng thám tử", false)
 		_:
 			if String(action).begins_with(OfficeVisitor.ACTION_PREFIX):
+				# Lời khai và hồ sơ cũng là ghi chú: phải mang sổ.
+				if not _has_notebook():
+					hud.show_message("Cần mang sổ tay để ghi lời khai. Lấy sổ trong ngăn kéo bàn.", 4.0)
+					return
 				player.velocity = Vector3.ZERO
 				player.set_physics_process(false)
 				hud.set_controls_visible(false)
@@ -689,7 +693,7 @@ func _open_notebook() -> void:
 	petition_screen.close(false)
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
-	notebook.open(progress.found_clues)
+	notebook.open(progress)
 
 
 func _on_notebook_closed() -> void:

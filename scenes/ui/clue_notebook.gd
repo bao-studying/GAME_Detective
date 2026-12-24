@@ -1,7 +1,8 @@
 class_name ClueNotebook
 extends CanvasLayer
-## Sổ manh mối: cuốn sổ tay thám tử mở hai trang đặt giữa màn hình.
-## Trang trái là danh sách manh mối đã nhặt (kẻ dòng như giấy vở, mục đang chọn được tô như bút dạ quang),
+## Sổ ghi chú: cuốn sổ tay thám tử mở hai trang đặt giữa màn hình.
+## Cùng một danh sách với bảng liên kết (CaseProgress.note_ids): vật chứng, đồ đối chiếu, hồ sơ, lời khai.
+## Trang trái là danh sách ghi chú (kẻ dòng như giấy vở, mục đang chọn được tô như bút dạ quang),
 ## trang phải là chi tiết manh mối đang chọn. Chữ viết tay lớn để dễ đọc trên cả điện thoại.
 
 signal closed
@@ -28,6 +29,7 @@ const MIN_ROWS := 8    # số dòng kẻ tối thiểu, để trang luôn trông
 @onready var _stitches: Control = %Stitches
 
 var _rows: Dictionary = {}      # id -> Button
+var _state: CaseProgress
 var _group := ButtonGroup.new()
 var _tween: Tween
 var _detail_tween: Tween
@@ -40,27 +42,31 @@ func _ready() -> void:
 	visible = false
 
 
-## Mở sổ và hiện các manh mối theo thứ tự đã nhặt; manh mối mới nhất được chọn sẵn.
-func open(found_ids: Array) -> void:
+## Mở sổ; vật chứng ghi gần nhất được chọn sẵn.
+func open(state: CaseProgress, case_id := "case_demo_house") -> void:
+	_state = state
+	var found_ids := state.note_ids(case_id)
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
 	_rows.clear()
 	for i in found_ids.size():
 		var id := str(found_ids[i])
-		var row := _make_row(id, i)
+		var row := _make_row(id)
 		_list.add_child(row)
 		_rows[id] = row
 	for i in range(found_ids.size(), MIN_ROWS):
 		_list.add_child(_make_filler())
-	_count.text = tr("%d manh mối") % found_ids.size()
+	_count.text = tr("%d ghi chú") % found_ids.size()
 	var has_any := not found_ids.is_empty()
 	_empty.visible = not has_any
 	_detail.visible = has_any
 	visible = true
 	_scroll.scroll_vertical = 0
 	if has_any:
-		var latest := str(found_ids[found_ids.size() - 1])
+		var latest := found_ids[found_ids.size() - 1]
+		if not state.found_clues.is_empty() and state.found_clues[-1] in found_ids:
+			latest = state.found_clues[-1]
 		_select(latest, false)
 		(_rows[latest] as Button).grab_focus()
 		_scroll.ensure_control_visible.call_deferred(_rows[latest])
@@ -88,14 +94,15 @@ func _on_dim_input(event: InputEvent) -> void:
 
 # --- Trang trái: danh sách ----------------------------------------------------------
 
-func _make_row(id: String, index: int) -> Button:
-	var clue := ClueDatabase.get_clue(id)
-	var number := int(clue.get("no", index + 1))
+func _make_row(id: String) -> Button:
 	var row := Button.new()
 	row.toggle_mode = true
 	row.button_group = _group
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	row.text = "%d.  %s" % [number, str(clue.get("name", id))]
+	var number := int(ClueDatabase.get_clue(id).get("no", 0))
+	row.text = ("%d.  " % number if number > 0 else "•  ") + CaseProgress.card_label(id)
+	if _state.pins.has(id):
+		row.text += "  (trên bảng)"
 	row.clip_text = true
 	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	row.add_theme_font_size_override("font_size", 34)
@@ -135,17 +142,15 @@ func _select(id: String, animate := true) -> void:
 	var row := _rows.get(id) as Button
 	if row != null:
 		row.set_pressed_no_signal(true)
-	var clue := ClueDatabase.get_clue(id)
-	# Id lạ (chưa có trong dữ liệu) vẫn hiện được để không mất manh mối đã lưu.
-	_title.text = str(clue.get("name", id))
-	var description := str(clue.get("description", ""))
+	var card := CaseProgress.card_info(id)
+	_title.text = str(card.get("name", id))
+	var description := str(card.get("description", ""))
 	_description.text = description
 	_description.visible = not description.is_empty()
-	var area := str(clue.get("area", ""))
-	_area.text = tr("Tìm thấy ở: %s") % area
+	var area := str(card.get("area", ""))
+	_area.text = area if id.begins_with("who_") else tr("Tìm thấy ở: %s") % area
 	_area_box.visible = not area.is_empty()
-	var number := int(clue.get("no", _rows.keys().find(id) + 1))
-	_stamp.text = tr("VẬT CHỨNG %d") % number
+	_stamp.text = str(card.get("header", ""))
 	if animate:
 		if _detail_tween != null and _detail_tween.is_valid():
 			_detail_tween.kill()

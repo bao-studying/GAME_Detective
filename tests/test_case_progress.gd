@@ -12,6 +12,7 @@ var _fails := 0
 func _init() -> void:
 	test_every_clue_is_at_the_crime_scene()
 	test_clues_are_notes_not_items()
+	test_notebook_matches_board()
 	test_conclude_needs_main_fields()
 	test_summons_arrive_next_day()
 	test_present_right_and_wrong_item()
@@ -51,6 +52,23 @@ func test_clues_are_notes_not_items() -> void:
 	check(p.pin(ids[0], Vector2(0.5, 0.5)), "dán ghi chú lên bảng")
 	check(p.unpin(ids[0]) and p.pin(ids[0], Vector2.ZERO), "gỡ rồi dán lại được")
 	check(not p.pin("clue_chua_ghi", Vector2.ZERO), "chưa ghi thì không dán được")
+
+
+func test_notebook_matches_board() -> void:
+	var p := _ready_case()
+	p.add_reference("ref_coats")
+	_summon(p)
+	p.receive_papers(WITNESS)
+	p.ask(WITNESS, "q0")
+	var notes := p.note_ids(CASE)
+	for id in ["clue_cigar_butt", "ref_coats", "who_" + WITNESS]:
+		check(id in notes, "sổ phải có " + id)
+	for id in p.testimonies:
+		check(id in notes, "sổ phải có lời khai " + id)
+	for id in notes:
+		check(p.pin(id, Vector2.ZERO), "ghi chú trong sổ phải dán được: " + id)
+	for id in CaseProgress.case_card_ids(CASE):
+		check(id in notes or not p.pin(id, Vector2.ZERO), "không có trong sổ thì không dán được: " + id)
 
 
 func test_conclude_needs_main_fields() -> void:

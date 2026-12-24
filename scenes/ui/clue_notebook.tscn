@@ -175,7 +175,7 @@ theme_override_constants/separation = 4
 [node name="Heading" type="Label" parent="Root/Book/LeftPage/LeftMargin/Column"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 46
-text = "Manh mối"
+text = "Ghi chú"
 
 [node name="HeadingRule" type="HSeparator" parent="Root/Book/LeftPage/LeftMargin/Column"]
 layout_mode = 2
@@ -200,7 +200,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.36, 0.3, 0.26, 1)
 theme_override_font_sizes/font_size = 28
-text = "0 manh mối"
+text = "0 ghi chú"
 
 [node name="Spine" type="Panel" parent="Root/Book"]
 layout_mode = 1
@@ -338,7 +338,7 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(0.3, 0.25, 0.24, 1)
 theme_override_font_sizes/font_size = 36
-text = "Chưa có manh mối nào.
+text = "Chưa có ghi chú nào.
 Hãy khám xét các vật ở hiện trường."
 horizontal_alignment = 1
 vertical_alignment = 1

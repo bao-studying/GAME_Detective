@@ -125,6 +125,46 @@ static func card_info(id: String) -> Dictionary:
 	return clue
 
 
+# --- Ghi chú: sổ tay và bảng liên kết cùng đọc một danh sách --------------------------------
+
+## Mọi thẻ có thể có của một vụ, đúng thứ tự dùng chung: vật chứng theo số, đồ đối chiếu, rồi hồ sơ và lời khai.
+static func case_card_ids(case_id: String) -> Array[String]:
+	var clues: Array = []
+	var refs: Array[String] = []
+	for id in DeductionDatabase.get_case(case_id).get("layout", {}):
+		if str(id).begins_with("ref_"):
+			refs.append(str(id))
+		else:
+			clues.append(str(id))
+	clues.sort_custom(func(a: String, b: String) -> bool:
+		return int(ClueDatabase.get_clue(a).get("no", 0)) < int(ClueDatabase.get_clue(b).get("no", 0)))
+	var out: Array[String] = []
+	out.assign(clues)
+	out.append_array(refs)
+	for w in InterrogationDatabase.all_witnesses():
+		if str(w.get("case", "")) != case_id:
+			continue
+		out.append("who_%s" % w.get("id", ""))
+		for t in w.get("testimonies", {}):
+			out.append(str(t))
+	return out
+
+
+## Ghi chú đang có trong sổ (đúng những thẻ dán được lên bảng).
+func note_ids(case_id: String) -> Array[String]:
+	return case_card_ids(case_id).filter(has_card)
+
+
+## Tên gọi của một thẻ, giống nhau ở sổ tay và khay bảng.
+static func card_label(id: String) -> String:
+	var info := card_info(id)
+	if id.begins_with("testimony_"):
+		return "Lời khai: %s…" % str(info.get("description", "")).left(28)
+	if id.begins_with("who_"):
+		return "Hồ sơ: %s" % info.get("name", id)
+	return str(info.get("name", id))
+
+
 ## Người có mặt trình giấy tờ: nhận thẻ hồ sơ. True nếu là thẻ mới.
 func receive_papers(witness_id: String) -> bool:
 	if not is_present(witness_id) or witness_id in profiles or InterrogationDatabase.get_witness(witness_id).get("no_papers", false):

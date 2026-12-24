@@ -323,25 +323,12 @@ func _play_open() -> void:
 
 # --- Thẻ vật chứng -----------------------------------------------------------------------
 
-## Mọi thẻ có thể lên bảng của vụ đang mở: vật chứng, đồ đối chiếu, lời khai, hồ sơ nhân vật.
-func _card_ids() -> Array[String]:
-	var out: Array[String] = []
-	for id in _data.get("layout", {}):
-		out.append(str(id))
-	for w in InterrogationDatabase.all_witnesses():
-		if str(w.get("case", "")) != case_id:
-			continue
-		out.append("who_%s" % w.get("id", ""))
-		for t in w.get("testimonies", {}):
-			out.append(str(t))
-	return out
-
 func _rebuild_cards() -> void:
 	for id in _holders:
 		(_holders[id] as Node).queue_free()
 	_holders.clear()
 	for id in _state.pins:
-		if str(id) in _card_ids():
+		if str(id) in CaseProgress.case_card_ids(case_id):
 			_add_card(str(id))
 	_redraw()
 
@@ -356,18 +343,11 @@ func _refresh_tray() -> void:
 	for c in _tray_box.get_children():
 		_tray_box.remove_child(c)
 		c.queue_free()
-	for key in _card_ids():
+	for key in CaseProgress.case_card_ids(case_id):
 		if _state.pins.has(key) or not _state.has_card(key):
 			continue
-		var info := CaseProgress.card_info(key)
-		var label := str(info.get("name", key))
-		if key.begins_with("testimony_"):
-			var words := str(info.get("description", ""))
-			label = "Lời khai: %s…" % words.left(28)
-		elif key.begins_with("who_"):
-			label = "Hồ sơ: " + label
 		var b := Button.new()
-		b.text = "+ " + label
+		b.text = "+ " + CaseProgress.card_label(key)
 		b.custom_minimum_size = Vector2(0, 54)
 		var bg := _card_color(key)
 		b.add_theme_stylebox_override("normal", _flat(bg, 6, Color(0.55, 0.45, 0.28), 2))

@@ -67,7 +67,7 @@ func open(state: CaseProgress, witness_id: String) -> void:
 	_replay = not _has_new()
 	_say(_who(), str(_witness.get("greeting", "")))
 	if _state.receive_papers(witness_id):
-		_say("", "(Người này trình giấy tờ. Thẻ hồ sơ đã vào khay của bảng chứng cứ.)")
+		_say("", "(Người này trình giấy tờ. Đã ghi hồ sơ vào sổ tay.)")
 		changed.emit()
 	if _state.can_talk(witness_id):
 		var id := str(_witness.get("id", ""))
