@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal closed
 signal drop_requested(item_id: String)
+signal hold_requested(item_id: String)
 
 const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
 const C_BG := Color(0.04, 0.07, 0.10)
@@ -21,6 +22,9 @@ var _count: Label
 var _name: Label
 var _desc: Label
 var _drop: Button
+var _hold: Button
+## Id món đang cầm trên tay ("" là tay không).
+var held_id := ""
 
 
 func setup(inv: Inventory) -> void:
@@ -158,6 +162,10 @@ func _build_ui() -> void:
 	_desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_desc.add_theme_color_override("font_color", C_TEXT)
 	rv.add_child(_desc)
+	_hold = _button("Cầm trên tay", true)
+	_hold.custom_minimum_size = Vector2(0, 64)
+	_hold.pressed.connect(_on_hold)
+	rv.add_child(_hold)
 	_drop = _button("Bỏ ra khỏi túi", false)
 	_drop.custom_minimum_size = Vector2(0, 56)
 	_drop.pressed.connect(_on_drop)
@@ -183,11 +191,21 @@ func _refresh() -> void:
 	_name.text = _inv.items[_selected]["name"] if has else "Chọn một món để xem"
 	_desc.text = str(_inv.items[_selected].get("desc", "")) if has else ""
 	_drop.visible = has and _inv.items[_selected]["kind"] == "clue"
+	_hold.visible = has
+	if has:
+		_hold.text = "Cất lại vào giỏ" if _inv.items[_selected]["id"] == held_id else "Cầm trên tay"
 
 
 func _select(i: int) -> void:
 	_selected = i
 	_refresh()
+
+
+func _on_hold() -> void:
+	if _selected >= 0 and _selected < _inv.count():
+		var id := str(_inv.items[_selected]["id"])
+		hold_requested.emit("" if id == held_id else id)
+		close()
 
 
 func _on_drop() -> void:

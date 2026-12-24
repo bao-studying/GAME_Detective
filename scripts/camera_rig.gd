@@ -34,6 +34,9 @@ var _menu_t := 0.0
 var _pitch := 0.0
 var _cam: Camera3D
 var _iso_transform: Transform3D
+var _focus: Transform3D
+var _focus_weight := 0.0
+var _focus_tween: Tween
 
 
 func _ready() -> void:
@@ -147,7 +150,36 @@ func _unhandled_input(event: InputEvent) -> void:
 		_touch_pitch -= rel.y * touch_sensitivity * GameSettings.look
 
 
+## Đưa camera tới một góc nhìn cố định (cúi nhìn ngăn kéo...), bất kể đang ở chế độ nào.
+func focus(view: Transform3D, seconds: float) -> void:
+	_focus = view
+	if _cam != null:
+		_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_cam.near = 0.05
+		_cam.fov = 55.0
+	_blend_focus(1.0, seconds)
+
+
+## Trả camera về nhân vật.
+func unfocus(seconds: float) -> void:
+	_blend_focus(0.0, seconds).finished.connect(_apply_mode)
+
+
+func _blend_focus(target_weight: float, seconds: float) -> Tween:
+	if _focus_tween != null and _focus_tween.is_valid():
+		_focus_tween.kill()
+	_focus_tween = create_tween()
+	_focus_tween.tween_property(self, "_focus_weight", target_weight, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return _focus_tween
+
+
 func _process(delta: float) -> void:
+	_follow(delta)
+	if _focus_weight > 0.0 and _cam != null:
+		_cam.global_transform = _cam.global_transform.interpolate_with(_focus, _focus_weight)
+
+
+func _follow(delta: float) -> void:
 	if target == null:
 		return
 	_ensure_viewmodel()

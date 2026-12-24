@@ -15,6 +15,8 @@ var progress := CaseProgress.new()
 var tools: Array[String] = []
 ## Tên khu vực nhân vật đang đứng (rỗng khi chưa xác định).
 var current_area: String = ""
+## Id món đang cầm trên tay ("" là tay không).
+var held_id := ""
 
 const OFFICE_SCENE := "res://scenes/locations/detective_office.tscn"
 ## Hiện trường tối ở mức 70% so với trước: ánh sáng môi trường hiện trường: 0,45 (đã hạ nhẹ từ 0,6; văn phòng 0,42).
@@ -23,6 +25,7 @@ const SCENE_AMBIENT := 0.45
 const OFFICE_START := Vector3(-0.4, 0.05, 3.2)
 
 var cases_screen: CasesScreen
+var drawer_view: DrawerView
 var inventory_screen: InventoryScreen
 var board_screen: BoardScreen
 var accusation_screen: AccusationScreen
@@ -95,13 +98,25 @@ func _ready() -> void:
 	story_screen.changed.connect(_save)
 	story_screen.closed.connect(_on_story_closed)
 	cases_screen.stories_requested.connect(func() -> void: story_screen.open_list(progress))
+	drawer_view = DrawerView.new()
+	drawer_view.name = "DrawerView"
+	add_child(drawer_view)
+	drawer_view.taken.connect(_on_drawer_taken)
+	drawer_view.closed.connect(_on_drawer_closed)
 	inventory_screen = InventoryScreen.new()
 	inventory_screen.name = "InventoryScreen"
 	add_child(inventory_screen)
 	inventory_screen.setup(progress.bag)
 	inventory_screen.closed.connect(_on_cases_closed)
 	inventory_screen.drop_requested.connect(_on_drop_requested)
-	progress.bag.changed.connect(func() -> void: hud.set_bag_count(progress.bag.count(), Inventory.CAPACITY))
+	inventory_screen.hold_requested.connect(_hold)
+	progress.bag.changed.connect(func() -> void:
+		hud.set_bag_count(progress.bag.count(), Inventory.CAPACITY)
+		if not held_id.is_empty() and not progress.bag.has_item(held_id):
+			_hold(""))
+	hud.pick_pressed.connect(_pick_nearest)
+	hud.use_pressed.connect(_use)
+	hud.throw_pressed.connect(_throw)
 	hud.bag_pressed.connect(_toggle_bag)
 	var fade_layer := CanvasLayer.new()
 	fade_layer.layer = 60
@@ -123,8 +138,6 @@ func _ready() -> void:
 	petition_screen.grid_requested.connect(func() -> void:
 		petition_screen.close(false)
 		grid_screen.open(progress))
-	hud.flashlight_pressed.connect(player.toggle_flashlight)
-	player.flashlight_toggled.connect(hud.set_flashlight_on)
 	notebook.closed.connect(_on_notebook_closed)
 
 	# Sự kiện 1: bóng đen trèo tường ở sân sau.
@@ -213,9 +226,7 @@ func _on_use_point(action: StringName) -> void:
 			player.set_physics_process(false)
 			cases_screen.open(progress)
 		&"open_drawer":
-			player.velocity = Vector3.ZERO
-			player.set_physics_process(false)
-			petition_screen.open(progress)
+			_open_drawer()
 		&"open_board":
 			player.velocity = Vector3.ZERO
 			player.set_physics_process(false)
@@ -227,6 +238,55 @@ func _on_use_point(action: StringName) -> void:
 				player.velocity = Vector3.ZERO
 				player.set_physics_process(false)
 				interrogation_screen.open(progress, String(action).trim_prefix(OfficeVisitor.ACTION_PREFIX))
+
+
+## Những món lấy được từ ngăn kéo (dùng như đèn pin: cầm, ném, dùng).
+const DRAWER_ITEMS := {
+	"tool_notebook": ["Sổ tay", "Sổ tay thám tử. Cầm trên tay rồi bấm Dùng để mở."],
+	"tool_petition": ["Đơn đề nghị triệu tập", "Tờ đơn có dấu đỏ. Cầm trên tay rồi bấm Dùng để viết."],
+}
+
+
+func _open_drawer() -> void:
+	var drawers := get_tree().get_nodes_in_group("desk_drawers")
+	if drawers.is_empty() or drawer_view.active:
+		return
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(false)
+	var thrown: Array = get_tree().get_nodes_in_group("thrown_items").map(func(n: Node) -> String: return (n as ThrownItem).item["id"])
+	var inside := DRAWER_ITEMS.keys().filter(func(id: String) -> bool: return not progress.bag.has_item(id) and id not in thrown)
+	# Góc nhìn thứ nhất giữ đèn pin trên tay; góc khác thì ẩn người để không che ngăn kéo.
+	player.visible = camera_rig.mode == CameraRig.Mode.FIRST
+	hud.set_controls_visible(false)
+	_set_looking_close(true)
+	drawer_view.open(drawers[0] as DeskDrawer, camera_rig, inside)
+
+
+func _on_drawer_taken(item_id: String) -> void:
+	var info: Array = DRAWER_ITEMS[item_id]
+	if not progress.bag.add({"id": item_id, "name": info[0], "kind": "tool", "desc": info[1], "no": 0}):
+		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ." % [progress.bag.count(), Inventory.CAPACITY])
+		return
+	drawer_view.remove_item(item_id)
+	hud.show_message("Đã cho vào giỏ: %s" % info[0])
+
+
+## Lúc cúi nhìn gần: hạ đèn pin và giảm độ sáng tia đèn.
+func _set_looking_close(close_up: bool) -> void:
+	if player.viewmodel != null:
+		player.viewmodel.lowered = close_up
+	var spot := player.get_node("Flashlight") as SpotLight3D
+	if not spot.has_meta("energy"):
+		spot.set_meta("energy", spot.light_energy)
+	spot.light_energy = float(spot.get_meta("energy")) * (0.2 if close_up else 1.0)
+
+
+func _on_drawer_closed() -> void:
+	_set_looking_close(false)
+	player.visible = true
+	hud.set_controls_visible(true)
+	player.set_physics_process(true)
+	_announce_idea()
 
 
 func _on_deduction_confirmed(link_id: String) -> void:
@@ -349,6 +409,11 @@ func _change_location(scene_path: String, start: Vector3, yaw_deg: float, messag
 	tw.tween_property(_fade, "color:a", 1.0, 0.35)
 	await tw.finished
 	_zones.clear()
+	# Rời đi thì tự gom lại đồ đã ném; vật chứng không còn chỗ vẫn lấy lại được ở hiện vật gốc.
+	for node in get_tree().get_nodes_in_group("thrown_items"):
+		if not _restore(node as ThrownItem):
+			node.queue_free()
+	_save()
 	if _location != null and is_instance_valid(_location):
 		_location.queue_free()
 	_location = packed.instantiate()
@@ -413,12 +478,92 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
 		_toggle_bag()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+		_throw()
 	elif event.is_action_pressed("pick_up"):
-		var item := _nearest_pick_up()
-		if item != null:
-			_on_interacted(item)
+		_pick_nearest()
 	elif event.is_action_pressed("interact"):
+		_use()
+
+
+func _pick_nearest() -> void:
+	var item := _nearest_pick_up()
+	if item != null:
+		_on_interacted(item)
+
+
+## Nút "Dùng": ưu tiên thứ ở trước mặt (người, công tắc, sự kiện), không có thì dùng món đang cầm.
+func _use() -> void:
+	if not _can_act():
+		return
+	var target := _nearest_use()
+	# Đứng cạnh ngăn kéo mà đang cầm sổ / đơn thì mở món đang cầm, không mở lại ngăn kéo.
+	var at_drawer := target is UsePoint and (target as UsePoint).action == &"open_drawer"
+	if target != null and not (at_drawer and DRAWER_ITEMS.has(held_id)):
 		_interact()
+	elif held_id == "tool_flashlight":
+		player.toggle_flashlight()
+	elif held_id == "tool_notebook" or held_id == "tool_petition":
+		player.velocity = Vector3.ZERO
+		player.set_physics_process(false)
+		if held_id == "tool_notebook":
+			petition_screen.open_notebook(progress)
+		else:
+			petition_screen.open_form(progress)
+	elif not held_id.is_empty():
+		hud.show_message("Chưa dùng được món này ở đây.")
+
+
+func _hold(item_id: String) -> void:
+	held_id = item_id
+	inventory_screen.held_id = item_id
+
+
+## Ném món đang cầm ra phía trước; nó nằm đó tới khi nhặt lại hoặc rời địa điểm.
+func _throw() -> void:
+	if not _can_act() or held_id.is_empty():
+		return
+	for entry in progress.bag.items:
+		if entry["id"] != held_id:
+			continue
+		var thrown := ThrownItem.new(entry)
+		add_child(thrown)
+		thrown.interacted.connect(_on_interacted)
+		thrown.too_far.connect(_on_too_far)
+		if entry["kind"] == "tool":
+			progress.bag.reserved += 1
+		if held_id == "tool_flashlight":
+			if player.flashlight_on:
+				player.toggle_flashlight()
+			player.has_flashlight = false
+		progress.bag.remove(held_id)
+		thrown.launch(player, player.facing())
+		_save()
+		return
+
+
+## Nhặt lại món đã ném.
+func _recover(thrown: ThrownItem) -> void:
+	if thrown.is_queued_for_deletion() or not _restore(thrown):
+		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ." % [progress.bag.count(), Inventory.CAPACITY])
+		return
+	player.play_pick_up(thrown.global_position)
+	_save()
+
+
+## Đưa món đã ném về túi; false nếu túi đầy.
+func _restore(thrown: ThrownItem) -> bool:
+	var tool: bool = thrown.item["kind"] == "tool"
+	if tool:
+		progress.bag.reserved -= 1
+	if not progress.bag.add(thrown.item) and not progress.bag.has_item(thrown.item["id"]):
+		return false
+	if thrown.item["id"] == "tool_flashlight":
+		player.has_flashlight = true
+	thrown.remove_from_group("interactable")
+	thrown.remove_from_group("thrown_items")
+	thrown.queue_free()
+	return true
 
 
 ## F: nhặt đồ / thu thập vật chứng gần nhất (trong tầm với).
@@ -483,21 +628,18 @@ func _flat_distance(n: Node3D) -> float:
 
 
 func _update_hint() -> void:
-	var lines: Array[String] = []
+	var pick_icon := ""
 	var pick := _nearest_pick_up()
 	if pick != null:
-		var verb := "Nhặt" if pick.kind == Interactable.Kind.TOOL else "Thu thập"
-		if String(pick.clue_id).begins_with("ref_"):
-			verb = "Xem xét"
-		lines.append("[F] %s: %s" % [verb, pick.display_name])
+		pick_icon = "look" if String(pick.clue_id).begins_with("ref_") else "pick"
+	var use_icon := ""
 	var use := _nearest_use()
 	if use != null:
-		var label: String = use.call("prompt") if use.has_method("prompt") else "Nói chuyện"
-		lines.append("[D] %s" % label)
-	hud.set_hint("\n".join(lines))
+		use_icon = "talk" if use is DialogueTrigger else "use"
+	hud.set_actions(pick_icon, use_icon, not held_id.is_empty())
 
 
-## Sổ manh mối chỉ lấy được từ ngăn kéo bàn làm việc ở văn phòng.
+## Trang manh mối trong cuốn sổ (sổ lấy từ ngăn kéo ở văn phòng).
 func _open_notebook() -> void:
 	petition_screen.close(false)
 	player.velocity = Vector3.ZERO
@@ -512,6 +654,9 @@ func _on_notebook_closed() -> void:
 ## Một điểm vào chung cho mọi tương tác; chia việc theo loại.
 func _on_interacted(item: Interactable) -> void:
 	if _in_dialogue():
+		return
+	if item is ThrownItem:
+		_recover(item as ThrownItem)
 		return
 	match item.kind:
 		Interactable.Kind.OBJECT:
@@ -568,7 +713,7 @@ func _toggle_bag() -> void:
 	if inventory_screen.visible:
 		inventory_screen.close()
 		return
-	if Dialogic.current_timeline != null or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or grid_screen.visible or story_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or drawer_view.active or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or grid_screen.visible or story_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -595,7 +740,7 @@ func _pick_up(tool: ToolPickup) -> void:
 		return
 	var desc := "Công cụ điều tra."
 	if tool.tool_id == &"flashlight":
-		desc = "Đèn pin cầm tay, soi sáng nơi tối và làm lộ dấu vết ẩn. Nhấn R hoặc nút Đèn pin để bật/tắt."
+		desc = "Đèn pin cầm tay, soi sáng nơi tối và làm lộ dấu vết ẩn. Cầm trên tay rồi bấm Dùng để bật/tắt."
 	progress.bag.add({"id": "tool_%s" % tool.tool_id, "name": tool.display_name, "kind": "tool", "desc": desc, "no": 0})
 	player.play_pick_up(tool.global_position)
 	var id := String(tool.tool_id)
@@ -604,8 +749,7 @@ func _pick_up(tool: ToolPickup) -> void:
 	tool.queue_free()
 	if tool.tool_id == &"flashlight":
 		player.has_flashlight = true
-		hud.show_flashlight_button(true)
-		hud.show_message("Đã nhặt: %s (nhấn R hoặc nút Đèn pin)" % tool.display_name)
+		hud.show_message("Đã nhặt: %s (mở giỏ, cầm lên rồi bấm Dùng)" % tool.display_name)
 	else:
 		hud.show_message("Đã nhặt: %s" % tool.display_name)
 
@@ -622,7 +766,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or grid_screen.visible or story_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or drawer_view.active or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or grid_screen.visible or story_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:

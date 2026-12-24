@@ -209,9 +209,15 @@ func _build_desk() -> void:
 	for side in [-1.0, 1.0]:
 		_box(d, Vector3(side * 0.82, 0.37, 0), Vector3(0.62, 0.74, 0.96), dark)
 		for i in 3:
+			if side < 0.0 and i == 2:
+				continue  # ngăn trên bên trái là ngăn kéo mở được (DeskDrawer)
 			var y := 0.13 + i * 0.22
 			_box(d, Vector3(side * 0.82, y + 0.03, 0.49), Vector3(0.54, 0.19, 0.02), wood.darkened(0.05))
 			_box(d, Vector3(side * 0.82, y + 0.03, 0.51), Vector3(0.16, 0.03, 0.03), gold_color.darkened(0.2))
+	var drawer := DeskDrawer.new()
+	drawer.name = "Drawer"
+	drawer.position = Vector3(-0.82, 0.60, 0.492)
+	d.add_child(drawer)
 	_box(d, Vector3(0, 0.42, -0.45), Vector3(1.0, 0.64, 0.05), dark)
 	_add_solid(d, Vector3(0, 0.4, 0), Vector3(2.3, 0.8, 1.0))
 	# Máy chữ: thân đen, trục cuốn, tờ giấy, hàng phím.

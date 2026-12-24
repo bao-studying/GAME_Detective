@@ -86,6 +86,11 @@ func lens_global_position() -> Vector3:
 	return _torch.get_node("Lens").global_position
 
 
+## Đang cúi nhìn đồ ở cự ly gần.
+var lowered := false
+var _aside := 0.0
+
+
 func is_active() -> bool:
 	return visible
 
@@ -106,6 +111,9 @@ func _process(delta: float) -> void:
 	_bob_phase += delta * BOB_SPEED * (0.4 + _bob_amount)
 	var idle := sin(Time.get_ticks_msec() * 0.0014) * 0.0025
 	var bob := Vector3(sin(_bob_phase * 0.5) * 0.012, absf(sin(_bob_phase)) * 0.014, 0.0) * _bob_amount
+	# Khi cúi nhìn ngăn kéo: dạt đèn sang phải và hạ xuống để không che đồ, giảm sáng để giấy không cháy.
+	_aside = move_toward(_aside, 1.0 if lowered else 0.0, delta * 3.0)
+	bob += Vector3(0.09, -0.05, 0.0) * _aside
 	var dip := sin(_press * PI)   # 0 -> 1 -> 0 khi ấn nút
 	var raise := (1.0 - ease(_weight, 0.4))
 	position = REST_POS + bob + Vector3(0.0, idle - 0.07 * dip - 0.45 * raise, 0.025 * dip + 0.15 * raise)

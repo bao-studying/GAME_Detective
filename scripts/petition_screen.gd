@@ -1,11 +1,11 @@
 class_name PetitionScreen
 extends ModalPanel
-## Ngăn kéo bàn làm việc: viết đơn triệu tập theo ba bước (loại giấy tờ → người → căn cứ).
+## Tờ đơn và cuốn sổ lấy từ ngăn kéo: viết đơn triệu tập theo hai bước (người → căn cứ), hoặc mở sổ.
 ## Viết xong phải mang ra máy tính (Mail công an) để gửi.
 
 ## Có đơn mới (main lưu game).
 signal changed
-## Chọn lấy sổ tay trong ngăn kéo.
+## Mở trang manh mối của sổ tay.
 signal notebook_requested
 ## Mở bảng loại trừ trong sổ tay.
 signal grid_requested
@@ -13,19 +13,18 @@ signal grid_requested
 var _state: CaseProgress
 
 
-func open(state: CaseProgress) -> void:
+## Dùng tờ đơn đang cầm.
+func open_form(state: CaseProgress) -> void:
 	_state = state
-	_step_type()
+	_step_person()
 	visible = true
 
 
-func _step_type() -> void:
-	_clear()
-	_text("NGĂN KÉO BÀN", 28, C_STAMP)
-	_text("Lấy gì?")
-	_button("Sổ tay", _step_notebook)
-	_button("Đơn đề nghị triệu tập", _step_person)
-	_button("Đóng ngăn kéo", close)
+## Dùng cuốn sổ đang cầm.
+func open_notebook(state: CaseProgress) -> void:
+	_state = state
+	_step_notebook()
+	visible = true
 
 
 func _step_notebook() -> void:
@@ -33,7 +32,7 @@ func _step_notebook() -> void:
 	_text("SỔ TAY", 28, C_STAMP)
 	_button("Trang manh mối", notebook_requested.emit)
 	_button("Bảng loại trừ và phân loại", grid_requested.emit)
-	_button("Quay lại", _step_type)
+	_button("Đóng sổ", close)
 
 
 func _step_person() -> void:
@@ -61,7 +60,7 @@ func _step_person() -> void:
 		_button("Triệu tập con trai nạn nhân (ghi tên)", _step_heir)
 	if _state.can_resend_heir():
 		_button("Gửi lại: triệu tập người còn lại", _step_resend)
-	_button("Quay lại", _step_type)
+	_button("Cất đơn", close)
 
 
 func _step_heir(note := "") -> void:
@@ -150,4 +149,4 @@ func _done() -> void:
 	_text("ĐÃ VIẾT ĐƠN", 28, C_STAMP)
 	_text("Mở máy tính, vào Mail công an để gửi.")
 	_button("Viết đơn khác", _step_person)
-	_button("Đóng ngăn kéo", close)
+	_button("Cất đơn", close)

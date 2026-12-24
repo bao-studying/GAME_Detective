@@ -8,6 +8,8 @@ signal changed
 const CAPACITY := 7
 
 var items: Array[Dictionary] = []
+## Chỗ giữ cho công cụ đã ném ra, để lúc nào cũng nhặt/lấy lại được.
+var reserved := 0
 
 
 func count() -> int:
@@ -15,7 +17,7 @@ func count() -> int:
 
 
 func is_full() -> bool:
-	return items.size() >= CAPACITY
+	return items.size() + reserved >= CAPACITY
 
 
 func has_item(id: String) -> bool:
