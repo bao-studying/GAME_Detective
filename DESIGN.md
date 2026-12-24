@@ -10,7 +10,7 @@ Chốt dần theo từng màn. Hiện đã chốt: **HUD** (2026-12-24).
 - Thông báo giữ chữ ngắn.
 
 ## Chú thích (2026-12-24)
-Tương tác, kiểm tra / suy diễn, ý tưởng / nhiệm vụ, vật chứng / tài liệu dùng chung `scripts/note.gd`: giữa phía trên, chữ trắng dịu, không viền, nền hơi tối; Open Sans nghiêng, nét 500 (`art/fonts/OpenSans-Italic.ttf`, OFL); cảm ứng dùng chữ to hơn (28, máy tính 22).
+Tương tác, kiểm tra / suy diễn, ý tưởng / nhiệm vụ, vật chứng / tài liệu dùng chung `scripts/note.gd`: giữa phía trên, chữ trắng dịu, không khung nền, nền tối mờ ôm theo nét chữ; Inter Light Italic (`art/fonts/Inter-LightItalic.otf`, OFL); cảm ứng dùng chữ to hơn (28, máy tính 22).
 
 ## Màu
 | Vai trò | Giá trị |
@@ -21,7 +21,7 @@ Tương tác, kiểm tra / suy diễn, ý tưởng / nhiệm vụ, vật chứng
 | Túi đầy | `#D96B61` |
 
 ## Chữ
-Open Sans nghiêng cho chú thích; Black Ops One cho tiêu đề; Xanh Mono cho chữ số và phím (cỡ nhỏ dễ đọc hơn).
+Inter nghiêng cho chú thích; Black Ops One cho tiêu đề; Xanh Mono cho chữ số và phím (cỡ nhỏ dễ đọc hơn).
 
 ## Ngăn kéo (2026-12-24)
 - Camera cúi xuống, tay trái kéo ngăn ra; bên trong có sổ tay, đơn, kính lúp, chìa khoá, bút.

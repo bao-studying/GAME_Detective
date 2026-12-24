@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cg42g2roujeo0"
-path="res://.godot/imported/OpenSans-Italic.ttf-4de252f08adc114ab6c1869f59110856.fontdata"
+uid="uid://bithttrvjsvvh"
+path="res://.godot/imported/Inter-LightItalic.otf-9f92e0589b1dccfd1f1266cbb2f919cc.fontdata"
 
 [deps]
 
-source_file="res://art/fonts/OpenSans-Italic.ttf"
-dest_files=["res://.godot/imported/OpenSans-Italic.ttf-4de252f08adc114ab6c1869f59110856.fontdata"]
+source_file="res://art/fonts/Inter-LightItalic.otf"
+dest_files=["res://.godot/imported/Inter-LightItalic.otf-9f92e0589b1dccfd1f1266cbb2f919cc.fontdata"]
 
 [params]
 
