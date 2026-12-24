@@ -112,6 +112,14 @@ func _ready() -> void:
 	inventory_screen.closed.connect(_on_cases_closed)
 	inventory_screen.drop_requested.connect(_on_drop_requested)
 	inventory_screen.hold_requested.connect(_hold)
+	var held_view := HeldItemView.new()
+	held_view.name = "HeldItemView"
+	add_child(held_view)
+	held_view.setup(player, camera_rig)
+	# Bấm R khi đèn đang trong túi thì tự lấy đèn ra cầm.
+	player.flashlight_toggled.connect(func(on: bool) -> void:
+		if on:
+			_hold("tool_flashlight"))
 	progress.bag.changed.connect(func() -> void:
 		hud.set_bag_count(progress.bag.count(), Inventory.CAPACITY)
 		if not held_id.is_empty() and not progress.bag.has_item(held_id):
@@ -271,6 +279,7 @@ func _on_drawer_taken(item_id: String) -> void:
 		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ." % [progress.bag.count(), Inventory.CAPACITY])
 		return
 	drawer_view.remove_item(item_id)
+	_hold(item_id)
 	hud.show_message("Đã cho vào giỏ: %s" % info[0])
 
 
@@ -481,7 +490,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
 		_toggle_bag()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+	elif event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_G or event.physical_keycode == KEY_G):
 		_throw()
 	elif event.is_action_pressed("pick_up"):
 		_pick_nearest()
@@ -510,7 +519,7 @@ func _use() -> void:
 		player.velocity = Vector3.ZERO
 		player.set_physics_process(false)
 		if held_id == "tool_notebook":
-			petition_screen.open_notebook(progress)
+			_open_notebook()
 		else:
 			petition_screen.open_form(progress)
 	elif not held_id.is_empty():
@@ -519,7 +528,11 @@ func _use() -> void:
 
 func _hold(item_id: String) -> void:
 	held_id = item_id
+	player.held_id = item_id
 	inventory_screen.held_id = item_id
+	# Không cầm đèn thì đèn tắt.
+	if item_id != "tool_flashlight" and player.flashlight_on:
+		player.toggle_flashlight()
 
 
 ## Ném món đang cầm ra phía trước; nó nằm đó tới khi nhặt lại hoặc rời địa điểm.
@@ -551,6 +564,8 @@ func _recover(thrown: ThrownItem) -> void:
 		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ." % [progress.bag.count(), Inventory.CAPACITY])
 		return
 	player.play_pick_up(thrown.global_position)
+	if held_id.is_empty() and thrown.item["kind"] == "tool":
+		_hold(str(thrown.item["id"]))
 	_save()
 
 
@@ -752,7 +767,9 @@ func _pick_up(tool: ToolPickup) -> void:
 	tool.queue_free()
 	if tool.tool_id == &"flashlight":
 		player.has_flashlight = true
-		hud.show_message("Đã nhặt: %s (mở giỏ, cầm lên rồi bấm Dùng)" % tool.display_name)
+		if held_id.is_empty():
+			_hold("tool_flashlight")
+		hud.show_message("Đã nhặt: %s (D bật/tắt, G ném)" % tool.display_name)
 	else:
 		hud.show_message("Đã nhặt: %s" % tool.display_name)
 

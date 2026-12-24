@@ -20,6 +20,8 @@ const FLASHLIGHT_HALF_ANGLE_DEG := 30.0
 signal flashlight_toggled(on: bool)
 
 var has_flashlight: bool = false
+## Id món đang cầm trên tay ("" là tay không).
+var held_id := ""
 var flashlight_on: bool = false
 
 ## Đang làm hành động (cúi nhặt, khám xét): đứng yên tới khi xong.

@@ -32,6 +32,8 @@ var _press := 0.0           # hoạt ảnh ấn nút/khựng đèn, 1 -> 0
 var _bob_phase := 0.0
 var _bob_amount := 0.0
 var _prev_on := false
+var _sway := Vector2.ZERO    # trễ nhẹ khi xoay nhìn, cho đỡ cứng
+var _last_look := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -99,7 +101,7 @@ func _process(delta: float) -> void:
 	if player == null or camera == null:
 		return
 	var first := camera.get_parent() is CameraRig and (camera.get_parent() as CameraRig).mode == CameraRig.Mode.FIRST
-	var want := first and player.visible and player.has_flashlight and not player.is_acting_now()
+	var want := first and player.visible and player.has_flashlight and player.held_id == "tool_flashlight" and not player.is_acting_now()
 	_weight = move_toward(_weight, 1.0 if want else 0.0, delta * 5.0)
 	visible = _weight > 0.01
 	_on_weight = move_toward(_on_weight, 1.0 if player.flashlight_on else 0.0, delta * 9.0)
@@ -119,6 +121,12 @@ func _process(delta: float) -> void:
 	position = REST_POS + bob + Vector3(0.0, idle - 0.07 * dip - 0.45 * raise, 0.025 * dip + 0.15 * raise)
 	_torch.basis = _aim_basis() * Basis(Vector3.UP, 0.0)
 	_torch.rotation.x += deg_to_rad(-4.0) * dip
+	var look := Vector2(camera.global_rotation.y, camera.global_rotation.x)
+	var turn := Vector2(angle_difference(_last_look.x, look.x), look.y - _last_look.y)
+	_last_look = look
+	_sway = _sway.lerp(turn.limit_length(0.08), 1.0 - exp(-10.0 * delta))
+	position += Vector3(_sway.x * 0.5, -_sway.y * 0.5, 0.0)
+	rotation = Vector3(-_sway.y * 0.6, _sway.x * 0.8, 0.0)
 
 	# Ngón cái ấn nút: nút lún vào trong thân (+Z cục bộ).
 	_button.position.z = -0.038 + 0.007 * dip
