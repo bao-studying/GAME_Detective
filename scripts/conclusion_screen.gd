@@ -1,36 +1,28 @@
 class_name ConclusionScreen
 extends ModalPanel
-## Bước "Chọn câu kết luận" sau khi đối chiếu đúng cặp: 3–4 lựa chọn, xáo thứ tự mỗi lần mở.
-## Chọn đúng: phát answered để ghi bảng. Chọn sai: nêu chi tiết chưa khớp, không ghi, phải đối chiếu lại.
+## Màn đối chiếu: hiện ghi chú của hai thẻ, người chơi tự quyết "Liên quan" hay "Không liên quan".
+## Màn này không biết cặp nào đúng; BoardScreen chấm câu trả lời.
 
-signal answered(link: Dictionary)
+signal answered(first_id: String, second_id: String, related: bool)
 
-var _link: Dictionary = {}
+var _first_id := ""
+var _second_id := ""
 
 
-func open(link: Dictionary, first: Dictionary, second: Dictionary) -> void:
-	_link = link
+func open(first_id: String, second_id: String) -> void:
+	_first_id = first_id
+	_second_id = second_id
 	_clear()
 	_text("ĐỐI CHIẾU", 28, C_STAMP)
-	for card in [first, second]:
+	for id in [first_id, second_id]:
+		var card := CaseProgress.card_info(id)
 		_text("%s: %s" % [card.get("name", "?"), card.get("description", "")], 19)
-	_text(str(link.get("question", "")), 24)
-	var options: Array = (link.get("options", []) as Array).duplicate()
-	options.shuffle()
-	for o in options:
-		_button(str(o.get("text", "")), _choose.bind(o))
-	_button("Chưa chắc, để sau", close.bind(false))
+	_text("Hai ghi chú này có liên quan đến nhau không?", 24)
+	_button("Liên quan", _choose.bind(true))
+	_button("Không liên quan", _choose.bind(false))
 	visible = true
 
 
-func _choose(option: Dictionary) -> void:
-	if option.get("correct", false):
-		close(false)
-		answered.emit(_link)
-		return
-	_clear()
-	_text("CHƯA KHỚP", 28, C_STAMP)
-	_text(str(option.get("text", "")), 20)
-	_text(str(option.get("reject", "")), 24)
-	_text("Chưa ghi gì lên bảng. Hãy đối chiếu lại.", 19)
-	_button("Quay lại bảng", close.bind(false))
+func _choose(related: bool) -> void:
+	close(false)
+	answered.emit(_first_id, _second_id, related)

@@ -5,8 +5,8 @@
 			"case": "case_demo_house",
 			"title": "Vụ án nhà phố",
 			"required": 3,
-			"truth_title": "SỰ THẬT VỤ ÁN",
-			"truth_empty": "Chưa có gì chắc chắn. Đối chiếu vật chứng với đồ trong nhà hoặc với nhau, rồi chọn điều có thể kết luận.",
+			"truth_title": "SUY LUẬN TẠM THỜI",
+			"truth_empty": "Chưa có gì chắc chắn. Đối chiếu vật chứng với đồ trong nhà hoặc với nhau, rồi chọn Liên quan nếu hai thứ khớp nhau.",
 			"layout": {
 				"clue_cigar_butt": [
 					0.11,
@@ -59,25 +59,6 @@
 					"a": "clue_cigar_butt",
 					"b": "ref_cigarettes",
 					"title": "Điếu thuốc lạ",
-					"question": "Đầu lọc ở sân sau khác thuốc trong nhà. Điều đó nói lên gì?",
-					"options": [
-						{
-							"text": "Một người ngoài đã hút thuốc ở đây cách đây không lâu.",
-							"correct": true
-						},
-						{
-							"text": "Gia chủ được mời một điếu thuốc lạ từ nhiều hôm trước.",
-							"reject": "Đầu lọc vẫn còn ẩm, không thể nằm đó nhiều ngày."
-						},
-						{
-							"text": "Gia chủ đổi sang loại thuốc đắt hơn ngay tối đó.",
-							"reject": "Bao đang hút dở và gạt tàn đều chỉ có loại đầu lọc trắng."
-						},
-						{
-							"text": "Đầu lọc đã cũ, gió thổi từ ngoài đường vào sân.",
-							"reject": "Một đầu lọc cũ bị gió thổi tới thì không còn ẩm như vậy."
-						}
-					],
 					"conclusion": "Một người ngoài đã hút thuốc ở đây cách đây không lâu.",
 					"fills": [
 						{
@@ -95,25 +76,6 @@
 					"a": "clue_torn_cloth",
 					"b": "ref_coats",
 					"title": "Áo len xám",
-					"question": "Mảnh len không khớp áo nào của gia chủ. Hợp lý nhất là gì?",
-					"options": [
-						{
-							"text": "Người mặc áo len xám không phải gia chủ đã đi sát tủ bếp và bị móc rách áo.",
-							"correct": true
-						},
-						{
-							"text": "Gia chủ làm rách một chiếc áo treo ở hiên rồi treo lại.",
-							"reject": "Không áo nào trên móc bằng len, cũng không áo nào rách."
-						},
-						{
-							"text": "Đó là giẻ lau bếp cũ vướng lại ở cạnh tủ.",
-							"reject": "Mảnh len còn vương mùi nước hoa, không có mùi bếp núc."
-						},
-						{
-							"text": "Gió cuốn một mẩu len từ sân vào bếp.",
-							"reject": "Mảnh len mắc chặt vào cạnh tủ, như bị giật rách."
-						}
-					],
 					"conclusion": "Người mặc áo len xám không phải gia chủ đã đi sát tủ bếp và bị móc rách áo.",
 					"fills": [
 						{
@@ -127,25 +89,6 @@
 					"a": "clue_office_phone",
 					"b": "clue_office_drawer",
 					"title": "Hồi còi và mỏ neo",
-					"question": "Hồi còi trong điện thoại đặt cạnh hộp diêm mỏ neo. Ghi điều gì?",
-					"options": [
-						{
-							"text": "Cuộc gọi lúc 0 giờ nhiều khả năng đến từ khu bến tàu.",
-							"correct": true
-						},
-						{
-							"text": "Gia chủ tự gọi về nhà từ phòng bên để dựng chuyện.",
-							"reject": "Trong máy có hồi còi trầm và dài, không phải âm thanh trong nhà."
-						},
-						{
-							"text": "Đó là còi xe tải ngoài đầu ngõ, không liên quan hộp diêm.",
-							"reject": "Còi xe tải không kéo dài và trầm đều như còi tàu."
-						},
-						{
-							"text": "Gọi nhầm số, người gọi không biết gì về ngôi nhà.",
-							"reject": "Gọi nhầm thì không giải thích được hộp diêm cùng khu vực nằm trong nhà."
-						}
-					],
 					"conclusion": "Cuộc gọi lúc 0 giờ nhiều khả năng đến từ khu bến tàu.",
 					"fills": [
 						{
@@ -163,25 +106,6 @@
 					"a": "clue_office_safe",
 					"b": "ref_toolbox",
 					"title": "Vết xước quanh đĩa xoay",
-					"question": "Đối chiếu vết xước với đồ nghề trong nhà. Két đã bị mở cách nào?",
-					"options": [
-						{
-							"text": "Có người mang theo dụng cụ đầu mảnh và dò mật mã.",
-							"correct": true
-						},
-						{
-							"text": "Bị cạy bằng tua vít lấy trong hộp đồ nghề.",
-							"reject": "Tua vít đầu to còn phủ bụi, và ổ khóa không hề bị cạy."
-						},
-						{
-							"text": "Gia chủ quay số vội nên móng tay làm xước.",
-							"reject": "Móng tay không để lại vệt kim loại sáng như vậy."
-						},
-						{
-							"text": "Két bị đập mạnh cho bung chốt.",
-							"reject": "Cửa két và ổ khóa vẫn nguyên vẹn."
-						}
-					],
 					"conclusion": "Có người mang theo dụng cụ đầu mảnh và dò mật mã.",
 					"fills": [
 						{
@@ -195,25 +119,6 @@
 					"a": "clue_office_folder",
 					"b": "ref_file_index",
 					"title": "Trang bị mất",
-					"question": "Trang cuối đã mất, mục lục cho biết nó ghi gì. Vì sao?",
-					"options": [
-						{
-							"text": "Kẻ đột nhập cần biết người làm chứng là ai và ở đâu.",
-							"correct": true
-						},
-						{
-							"text": "Kẻ đột nhập lấy đại một tờ giấy để giả làm trộm.",
-							"reject": "Chỉ đúng trang cuối bị lấy, các trang khác còn nguyên."
-						},
-						{
-							"text": "Trang giấy cũ tự rời ra và thất lạc.",
-							"reject": "Góc giấy còn dính trên gáy: trang đã bị xé."
-						},
-						{
-							"text": "Gia chủ bán lời khai nên tự rút trang ra.",
-							"reject": "Người cầm chìa khóa hồ sơ không cần xé vội để lại góc giấy."
-						}
-					],
 					"conclusion": "Kẻ đột nhập cần biết người làm chứng là ai và ở đâu.",
 					"fills": [
 						{
@@ -227,25 +132,6 @@
 					"a": "clue_office_folder",
 					"b": "clue_office_board",
 					"title": "Khuôn mặt để trống",
-					"question": "Hồ sơ mất trang, sơ đồ tụ về một khuôn mặt trống. Ghi điều gì?",
-					"options": [
-						{
-							"text": "Có thể còn một người chưa rõ tên đứng sau chuyện này.",
-							"correct": true
-						},
-						{
-							"text": "Người làm chứng chính là kẻ chủ mưu.",
-							"reject": "Không chi tiết nào cho thấy người làm chứng điều khiển ai."
-						},
-						{
-							"text": "Sơ đồ do kẻ đột nhập bỏ quên, chỉ đích danh hắn.",
-							"reject": "Sơ đồ không ghi tên ai ở ô giữa."
-						},
-						{
-							"text": "Gia chủ đã biết chắc kẻ đứng sau là ai.",
-							"reject": "Nếu biết chắc thì khuôn mặt đã không để trống."
-						}
-					],
 					"conclusion": "Có thể còn một người chưa rõ tên đứng sau chuyện này.",
 					"fills": [
 						{
@@ -259,25 +145,6 @@
 					"a": "clue_cigar_butt",
 					"b": "clue_office_drawer",
 					"title": "Thuốc và hộp diêm",
-					"question": "Đầu lọc lạ và hộp diêm quán bar. Có thể nói gì?",
-					"options": [
-						{
-							"text": "Đáng kiểm tra xem người hút thuốc này có lui tới quán bar đó không.",
-							"correct": true
-						},
-						{
-							"text": "Chắc chắn người hút thuốc là chủ quán bar.",
-							"reject": "Một hộp diêm không cho biết ai là chủ quán."
-						},
-						{
-							"text": "Gia chủ là khách quen của quán và hút loại thuốc này.",
-							"reject": "Thuốc của gia chủ là loại đầu lọc trắng."
-						},
-						{
-							"text": "Hộp diêm dùng để đốt trang hồ sơ bị mất.",
-							"reject": "Hiện trường không có tro giấy nào."
-						}
-					],
 					"conclusion": "Đáng kiểm tra xem người hút thuốc này có lui tới quán bar đó không.",
 					"fills": [
 						{
@@ -291,21 +158,6 @@
 					"a": "testimony_brother_q0",
 					"b": "clue_cigar_butt",
 					"title": "Lời khai không khớp",
-					"question": "Em trai nói tuần trước mới gặp. Đầu lọc ở sân sau cho thấy điều gì?",
-					"options": [
-						{
-							"text": "Lời khai đáng ngờ: đầu lọc còn ẩm cho thấy vừa có người hút thuốc ở sân, không phải từ tuần trước.",
-							"correct": true
-						},
-						{
-							"text": "Lời khai đúng: đầu lọc đã nằm ở sân từ tuần trước.",
-							"reject": "Đầu lọc còn ẩm, không thể nằm đó cả tuần."
-						},
-						{
-							"text": "Đầu lọc chứng minh người em là thủ phạm.",
-							"reject": "Một đầu lọc chưa cho biết ai đã làm gì, chỉ cho biết có người vừa ở đó."
-						}
-					],
 					"conclusion": "Lời khai \"gặp lần cuối tuần trước\" của người em đáng ngờ.",
 					"fills": []
 				}

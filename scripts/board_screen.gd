@@ -3,8 +3,8 @@ extends CanvasLayer
 ## Bảng chứng cứ ở văn phòng (nhấn D để xem): mở rộng ra toàn màn hình, hiện tiến trình của màn đang chơi.
 ## - Không có ô cố định: chọn món ở khay (ghi chú trong sổ, đồ đã xem xét) để ghim, kéo thân thẻ để đặt tuỳ ý,
 ##   kéo từ ghim đỏ sang thẻ khác để đối chiếu, bấm X để gỡ (thẻ về khay).
-## - Đối chiếu → Chọn câu kết luận → Ghi bảng: kéo chỉ từ thẻ này sang thẻ kia; cặp ăn khớp thì mở 3–4 lựa chọn
-##   (ConclusionScreen), chọn đúng mới ghi vào góc "Sự thật vụ án". Thẻ "đối chiếu" là đồ trong nhà.
+## - Đối chiếu: kéo chỉ từ thẻ này sang thẻ kia, chọn "Liên quan" hoặc "Không liên quan" (ConclusionScreen).
+##   Chỉ cặp đúng được chọn "Liên quan" mới ghi vào góc "Suy luận tạm thời". Thẻ "đối chiếu" là đồ trong nhà.
 ## - Điền đủ các ô chính thì mở nút "Kết luận vụ án": sang màn buộc tội (AccusationScreen).
 ## Dữ liệu (bố cục thẻ, các cặp hợp lệ, nghi phạm) nằm trong data/deductions.json.
 
@@ -212,7 +212,7 @@ func _build_ui() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw_cb = _draw_drag
 	_board.add_child(_overlay)
-	# Lớp bắt thao tác kéo thả chỉ phủ vùng ghim, chừa khay và tờ "Sự thật vụ án".
+	# Lớp bắt thao tác kéo thả chỉ phủ vùng ghim, chừa khay và tờ "Suy luận tạm thời".
 	_catcher = _StringLayer.new()
 	_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
 	_catcher.input_cb = _board_input
@@ -228,7 +228,7 @@ func _build_ui() -> void:
 	root.add_child(notes)
 
 
-## Góc phải: tờ giấy "Sự thật vụ án" ghim trên bảng.
+## Góc phải: tờ giấy "Suy luận tạm thời" ghim trên bảng.
 func _build_pad() -> void:
 	_pad = PanelContainer.new()
 	_pad.add_theme_stylebox_override("panel", _flat(C_PAPER, 6, Color(0.55, 0.45, 0.28), 3))
@@ -243,7 +243,7 @@ func _build_pad() -> void:
 	m.add_child(v)
 	var t := Label.new()
 	t.name = "TruthTitle"
-	t.text = "SỰ THẬT VỤ ÁN"
+	t.text = "SUY LUẬN TẠM THỜI"
 	t.add_theme_font_size_override("font_size", 26)
 	t.add_theme_color_override("font_color", C_STAMP)
 	v.add_child(t)
@@ -619,36 +619,44 @@ func _card_at(pos: Vector2, skip := "") -> String:
 	return best
 
 
+## Kéo chỉ từ thẻ a sang thẻ b: cặp nào cũng mở màn đối chiếu, để việc mở màn không lộ đáp án.
 func _try_link(a: String, b: String) -> void:
 	var link := _link_by_pair(a, b)
-	if link.is_empty():
-		_flash_a = _pin_pos(a)
-		_flash_b = _pin_pos(b)
-		_flash_alpha = 0.9
-		var tw := create_tween()
-		tw.tween_method(func(v: float) -> void:
-			_flash_alpha = v
-			_strings.queue_redraw(), 0.9, 0.0, 0.7)
-		_say("Đối chiếu hai thứ này chưa thấy gì. Thử cặp khác.")
-		return
-	var id := str(link["id"])
-	if id in _state.deductions:
+	if not link.is_empty() and str(link["id"]) in _state.deductions:
 		_say("Hai thứ này đã đối chiếu xong.")
 		return
-	_conclusion.open(link, CaseProgress.card_info(a), CaseProgress.card_info(b))
+	_conclusion.open(a, b)
 
 
-## Chọn đúng câu kết luận trên màn chọn.
-func _on_answered(link: Dictionary) -> void:
-	var id := str(link["id"])
-	deduction_confirmed.emit(id)   # main ghi vào tiến trình ngay (tín hiệu đồng bộ)
+## "Liên quan" đúng cặp thì ghi suy luận; sai cặp hoặc "Không liên quan" thì không ghi, được thử lại.
+func _on_answered(a: String, b: String, related: bool) -> void:
+	if not related:
+		_say("Chưa ghi gì. Có thể đối chiếu lại sau.")
+		return
+	var link := _link_by_pair(a, b)
+	if link.is_empty():
+		_flash_wrong(a, b)
+		_say("Chưa đủ cơ sở để suy luận. Thử lại.")
+		return
+	deduction_confirmed.emit(str(link["id"]))   # main ghi vào tiến trình ngay (tín hiệu đồng bộ)
 	_refresh_truth()
 	_update_progress()
 	_strings.queue_redraw()
-	_say("Đã ghi bảng: %s" % str(link.get("title", "")))
+	_say("Đã thêm suy luận: %s" % str(link.get("title", "")))
 
 
-# --- Góc "Sự thật vụ án", tiến trình, kết luận --------------------------------------------------
+## Sợi chỉ xám hiện rồi mờ dần giữa hai thẻ ghép sai.
+func _flash_wrong(a: String, b: String) -> void:
+	_flash_a = _pin_pos(a)
+	_flash_b = _pin_pos(b)
+	_flash_alpha = 0.9
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void:
+		_flash_alpha = v
+		_strings.queue_redraw(), 0.9, 0.0, 0.7)
+
+
+# --- Góc "Suy luận tạm thời", tiến trình, kết luận --------------------------------------------------
 
 func _refresh_truth() -> void:
 	for c in _truth_box.get_children():

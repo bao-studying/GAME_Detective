@@ -33,8 +33,8 @@ func _initialize() -> void:
 	var found := false
 	for link in DeductionDatabase.get_case("case_demo_house").get("links", []):
 		if link.get("a") == t and link.get("b") == "clue_cigar_butt":
-			found = link.get("options", []).filter(func(o: Dictionary) -> bool: return o.get("correct", false)).size() == 1
-	check(found, "có cặp mâu thuẫn với đúng một đáp án")
+			found = str(link.get("conclusion", "")) != ""
+	check(found, "có cặp mâu thuẫn cho ra suy luận")
 	check(str(CaseProgress.card_info(t).get("description", "")) != "", "thẻ lời khai có nội dung")
 	check(str(CaseProgress.card_info("who_" + w).get("name", "")) != "", "thẻ hồ sơ có tên")
 
