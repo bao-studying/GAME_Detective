@@ -9,6 +9,9 @@ Chốt dần theo từng màn. Hiện đã chốt: **HUD** (2026-12-24).
 - Không hiện hình món đang cầm.
 - Thông báo giữ chữ ngắn.
 
+## Chú thích (2026-12-24)
+Tương tác, kiểm tra / suy diễn, ý tưởng / nhiệm vụ, vật chứng / tài liệu dùng chung `scripts/note.gd`: giữa phía trên, chữ trắng dịu, không viền, nền hơi tối; font mặc định của Godot; cảm ứng dùng chữ to hơn (28, máy tính 22).
+
 ## Màu
 | Vai trò | Giá trị |
 | --- | --- |
@@ -18,7 +21,7 @@ Chốt dần theo từng màn. Hiện đã chốt: **HUD** (2026-12-24).
 | Túi đầy | `#D96B61` |
 
 ## Chữ
-Black Ops One cho thông báo; Xanh Mono cho chữ số và phím (cỡ nhỏ dễ đọc hơn).
+Font mặc định của Godot cho chú thích; Black Ops One cho tiêu đề; Xanh Mono cho chữ số và phím (cỡ nhỏ dễ đọc hơn).
 
 ## Ngăn kéo (2026-12-24)
 - Camera cúi xuống, tay trái kéo ngăn ra; bên trong có sổ tay, đơn, kính lúp, chìa khoá, bút.

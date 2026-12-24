@@ -158,7 +158,11 @@ func _ready() -> void:
 	intruder.add_to_group("usable")
 	add_child(intruder)
 
-	progress.load_save(SaveManager.load_game())
+	var saved := SaveManager.load_game()
+	progress.load_save(saved)
+	# Sổ tay đã lấy thì vẫn mang theo khi chơi tiếp.
+	if saved.get("notebook", false):
+		progress.bag.add(_drawer_item("tool_notebook"))
 	_refresh_visitors()
 	_refresh_idea()
 	menu = MainMenu.new()
@@ -272,13 +276,19 @@ func _open_drawer() -> void:
 	drawer_view.open(drawers[0] as DeskDrawer, camera_rig, inside)
 
 
+func _drawer_item(item_id: String) -> Dictionary:
+	var info: Array = DRAWER_ITEMS[item_id]
+	return {"id": item_id, "name": info[0], "kind": "tool", "desc": info[1], "no": 0}
+
+
 func _on_drawer_taken(item_id: String) -> void:
 	var info: Array = DRAWER_ITEMS[item_id]
-	if not progress.bag.add({"id": item_id, "name": info[0], "kind": "tool", "desc": info[1], "no": 0}):
+	if not progress.bag.add(_drawer_item(item_id)):
 		hud.show_message("Túi đã đầy (%d/%d). Mở túi và bỏ bớt đồ." % [progress.bag.count(), Inventory.CAPACITY])
 		return
 	drawer_view.remove_item(item_id)
 	_hold(item_id)
+	_save()
 	hud.show_message("Đã cho vào giỏ: %s" % info[0])
 
 
@@ -448,7 +458,9 @@ func _change_location(scene_path: String, start: Vector3, yaw_deg: float, messag
 	camera_rig.snap_behind()
 	_wire_location()
 	_refresh_visitors()
-	hud.show_message(message)
+	if add_exit and not _has_notebook():
+		message += "\nBạn chưa mang sổ tay (ngăn kéo bàn ở văn phòng)."
+	hud.show_message(message, 4.0)
 	var tw2 := create_tween()
 	tw2.tween_property(_fade, "color:a", 0.0, 0.5)
 	await tw2.finished
@@ -708,13 +720,20 @@ func _examine(item: Interactable) -> void:
 		push_warning("Manh mối %s chưa có trong data/clues.json" % id)
 	var clue_name := str(clue.get("name", item.display_name))
 	if id.begins_with("ref_"):
+		if not _has_notebook() and id not in progress.found_refs:
+			hud.show_message("%s: %s\n(Chưa ghi lại: cần mang sổ tay.)" % [clue_name, clue.get("description", "")], 6.0)
+			return
 		if progress.add_reference(id):
 			_save()
 		hud.show_message("%s: %s" % [clue_name, clue.get("description", "")], 6.0)
 		return
-	if not progress.add_clue(id):
+	if id in progress.found_clues:
 		hud.show_message(tr("Đã có trong sổ: %s") % clue_name)
 		return
+	if not _has_notebook():
+		hud.show_message("Cần mang sổ tay mới ghi được. Lấy sổ trong ngăn kéo bàn ở văn phòng.", 4.0)
+		return
+	progress.add_clue(id)
 	_save()
 	hud.show_message(tr("Đã ghi vào sổ tay: %s") % clue_name)
 
@@ -726,7 +745,14 @@ func _on_story_closed() -> void:
 
 
 func _save() -> void:
-	SaveManager.save_game(progress.to_save())
+	var data := progress.to_save()
+	data["notebook"] = _has_notebook()
+	SaveManager.save_game(data)
+
+
+## Phải mang sổ tay trong giỏ mới ghi chép được.
+func _has_notebook() -> bool:
+	return progress.bag.has_item("tool_notebook")
 
 
 func _toggle_bag() -> void:

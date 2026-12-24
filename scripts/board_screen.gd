@@ -57,7 +57,7 @@ var _truth_box: VBoxContainer
 var _truth_empty: Label
 var _final_btn: Button
 var _progress: Label
-var _toast: Label
+var _toast: Note
 var _toast_tween: Tween
 var _drag_from := ""
 var _drag_pos := Vector2.ZERO
@@ -220,21 +220,12 @@ func _build_ui() -> void:
 	_build_pad()
 	_build_tray()
 
-	_toast = Label.new()
-	_toast.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_toast.offset_left = 20
-	_toast.offset_right = -(PAD_W + 40)
-	_toast.offset_bottom = -(TRAY_H + 22)
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_toast.add_theme_font_size_override("font_size", 22)
-	_toast.add_theme_color_override("font_color", Color(1.0, 0.96, 0.8))
-	_toast.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.02))
-	_toast.add_theme_constant_override("outline_size", 10)
-	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Cùng ô chú thích với HUD, nằm giữa phía trên, dưới hàng tiêu đề.
+	var notes := Note.column(76.0)
+	_toast = Note.new()
 	_toast.modulate.a = 0.0
-	_board.add_child(_toast)
+	notes.add_child(_toast)
+	root.add_child(notes)
 
 
 ## Góc phải: tờ giấy "Sự thật vụ án" ghim trên bảng.
@@ -730,7 +721,7 @@ func _update_progress() -> void:
 
 
 func _say(text: String, seconds := 2.6) -> void:
-	_toast.text = text
+	_toast.set_text(text)
 	_toast.modulate.a = 1.0
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()

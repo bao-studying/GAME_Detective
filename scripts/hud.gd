@@ -13,8 +13,7 @@ signal throw_pressed
 @onready var joystick: VirtualJoystick = $UIRoot/Joystick
 
 var _tween: Tween
-var _message: PanelContainer
-var _message_label: Label
+var _message: Note
 var _hints: HBoxContainer
 var _bag_button: Button
 var _badge: Label
@@ -26,8 +25,9 @@ var _idea_button: GlassButton
 var _idea_text := ""
 var _announced := ""
 var _hint_key := ""
-## Chú thích giữa màn hình: đứng gần thì biết bấm vào sẽ mở / nhặt cái gì.
-var _caption: Label
+## Chú thích đứng gần: biết bấm vào sẽ mở / nhặt / ghi cái gì.
+var _caption: Note
+var _controls_shown := true
 
 
 func _ready() -> void:
@@ -43,8 +43,7 @@ func _ready() -> void:
 	_idea_button.visible = false
 	set_actions("", "", false)
 	_build_bag_button()
-	_build_message()
-	_build_caption()
+	_build_notes()
 	_hints = HBoxContainer.new()
 	_hints.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hints.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -102,55 +101,24 @@ func _build_bag_button() -> void:
 	set_bag_count(0, Inventory.CAPACITY)
 
 
-func _build_message() -> void:
-	_message = PanelContainer.new()
-	_message.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	_message.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.offset_top = 20
-	_message.offset_bottom = 20
-	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_message.add_child(Glass.new(28.0))
-	var margin := MarginContainer.new()
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
-	for side in ["top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 10)
-	_message.add_child(margin)
-	_message_label = Label.new()
-	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message_label.add_theme_constant_override("outline_size", 6)
-	margin.add_child(_message_label)
-	_message.modulate.a = 0.0
-	$UIRoot.add_child(_message)
-
-
-## Chữ nhỏ giữa màn hình, không nền, không viền; chỉ có bóng mảnh để đọc được trên tường sáng.
-func _build_caption() -> void:
-	_caption = Label.new()
+## Chú thích tương tác ở trên, thông báo ngay dưới; cùng một giao diện (Note).
+func _build_notes() -> void:
+	var column := Note.column(20.0)
+	_caption = Note.new()
 	_caption.name = "Caption"
-	_caption.set_anchors_preset(Control.PRESET_CENTER)
-	_caption.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_caption.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_caption.add_theme_font_size_override("font_size", 18)
-	_caption.add_theme_color_override("font_color", Color.WHITE)
-	_caption.add_theme_constant_override("outline_size", 0)
-	_caption.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	_caption.add_theme_constant_override("shadow_offset_x", 1)
-	_caption.add_theme_constant_override("shadow_offset_y", 1)
-	_caption.modulate.a = 0.0
-	$UIRoot.add_child(_caption)
+	_caption.visible = false
+	column.add_child(_caption)
+	_message = Note.new()
+	_message.visible = false
+	column.add_child(_message)
+	$UIRoot.add_child(column)
 
 
 ## "" để ẩn.
 func set_caption(text: String) -> void:
-	_caption.modulate.a = 0.0 if text.is_empty() else 1.0
-	if _caption.text != text:
-		_caption.text = text
-		_caption.reset_size()
+	if _caption.label.text != text:
+		_caption.set_text(text)
+	_caption.visible = _controls_shown and not text.is_empty()
 
 
 ## Lời nhắn mới thì tự hiện một lần; bấm bóng đèn để xem lại.
@@ -177,8 +145,10 @@ func set_bag_count(n: int, capacity: int) -> void:
 
 ## Ẩn cụm nút và gợi ý khi đang ở cảnh cận (ngăn kéo).
 func set_controls_visible(shown: bool) -> void:
-	for node in [_pick_button, _use_button, _throw_button, _hints, _caption]:
+	_controls_shown = shown
+	for node in [_pick_button, _use_button, _throw_button, _hints]:
 		node.visible = shown
+	_caption.visible = shown and not _caption.label.text.is_empty()
 	_idea_button.modulate.a = 1.0 if shown else 0.0
 	joystick.modulate.a = 1.0 if shown else 0.0
 
@@ -241,14 +211,12 @@ func _hint_pill(key: String, icon_name: String) -> Control:
 
 
 func show_message(text: String, duration: float = 2.5) -> void:
-	_message_label.text = text
-	var width := _message_label.get_theme_font("font").get_string_size(
-			text, HORIZONTAL_ALIGNMENT_LEFT, -1, _message_label.get_theme_font_size("font_size")).x
-	_message_label.custom_minimum_size.x = minf(width + 8.0, 720.0)
-	_message.reset_size()
+	_message.set_text(text)
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
+	_message.visible = true
 	_message.modulate.a = 1.0
 	_tween = create_tween()
 	_tween.tween_interval(duration)
 	_tween.tween_property(_message, "modulate:a", 0.0, 0.4)
+	_tween.tween_callback(_message.hide)

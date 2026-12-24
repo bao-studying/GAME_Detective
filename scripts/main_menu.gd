@@ -236,7 +236,7 @@ func _slider(title: String, lo: float, hi: float, val: float, on_change: Callabl
 func _show_guide() -> void:
 	_open_panel("Hướng dẫn")
 	_label("Mục tiêu")
-	_text("Nhận vụ ở máy tính, đến hiện trường khám xét, mọi phát hiện được ghi vào sổ tay. Về văn phòng dán các ghi chú lên bảng, kéo từ ghim đỏ sang thẻ khác để đối chiếu, điền hồ sơ vụ án rồi buộc tội. Muốn hỏi ai: viết đơn trong ngăn kéo bàn, gửi từ máy tính và chờ công an duyệt.")
+	_text("Nhận vụ ở máy tính, đến hiện trường khám xét, mang theo sổ tay (ngăn kéo bàn) thì mới ghi lại được phát hiện. Về văn phòng dán các ghi chú lên bảng, kéo từ ghim đỏ sang thẻ khác để đối chiếu, điền hồ sơ vụ án rồi buộc tội. Muốn hỏi ai: viết đơn trong ngăn kéo bàn, gửi từ máy tính và chờ công an duyệt.")
 	_label("Máy tính / bàn phím")
 	_text("Mũi tên: di chuyển.  Q E: xoay.  W S: nhìn lên xuống.  F: nhặt đồ, ghi chép vật chứng.  D: tương tác (máy tính, bảng chứng cứ, công tắc).  R: đèn pin.  V: đổi góc nhìn.  J: sổ manh mối.  B: túi đồ.")
 	_label("Điện thoại (màn hình nằm ngang)")
