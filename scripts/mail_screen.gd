@@ -1,6 +1,6 @@
 class_name MailScreen
 extends ModalPanel
-## Hộp mail công an trên máy tính: tự viết thư triệu tập (tên người, vật chứng), xem Chờ duyệt / Đã duyệt / Từ chối.
+## Hộp mail công an trên máy tính: viết họ tên người cần triệu tập, xem Chờ duyệt / Đã duyệt / Từ chối.
 
 ## Gửi thư hoặc đọc phản hồi (main lưu game và cập nhật người ở văn phòng).
 signal changed
@@ -9,7 +9,6 @@ var _state: CaseProgress
 var _notice := ""
 ## Đang viết dở (giữ lại khi mail vẽ lại).
 var _person := ""
-var _evidence := ""
 
 
 func open(state: CaseProgress) -> void:
@@ -28,10 +27,7 @@ func refresh() -> void:
 	_heir_mail()
 	for id in _state.petitions:
 		var p: Dictionary = _state.petitions[id]
-		if p.has("brand") and p["status"] == "approved":
-			_text(str(InterrogationDatabase.get_witness(str(id)).get("police_note", "")), 19, C_STAMP)
-		var about := "" if str(p.get("text", "")).is_empty() else "  ·  vật chứng: %s" % p["text"]
-		_text("Thư triệu tập: %s%s" % [p.get("name", id), about], 20)
+		_text("Thư triệu tập: %s" % p.get("name", id), 20)
 		if id == "heir_fake" and p["status"] == "approved":
 			_text(str(HeirData.get_data().get("wrong_note", "")), 18, C_STAMP)
 		if id == "heir_real" and p["read"] and _state.heir.get("escaped", false):
@@ -52,24 +48,16 @@ func refresh() -> void:
 ## Ô viết thư triệu tập: luôn mở, viết gì cũng gửi được.
 func _compose() -> void:
 	_text("VIẾT THƯ TRIỆU TẬP", 22, C_STAMP)
-	var person := _field("PersonName", "Tên người cần triệu tập", _person)
-	person.text_changed.connect(func(t: String) -> void: _person = t)
-	var evidence := _field("Evidence", "Vật chứng, lý do...", _evidence)
-	evidence.text_changed.connect(func(t: String) -> void: _evidence = t)
-	person.text_submitted.connect(func(_t: String) -> void: _send())
-	evidence.text_submitted.connect(func(_t: String) -> void: _send())
-	_button("Gửi cho công an", _send)
-
-
-func _field(node_name: String, hint: String, value: String) -> LineEdit:
 	var field := LineEdit.new()
-	field.name = node_name
-	field.placeholder_text = hint
-	field.text = value
+	field.name = "PersonName"
+	field.placeholder_text = "Họ và tên người cần triệu tập"
+	field.text = _person
 	field.max_length = 80
 	field.custom_minimum_size = Vector2(0, 56)
+	field.text_changed.connect(func(t: String) -> void: _person = t)
+	field.text_submitted.connect(func(_t: String) -> void: _send())
 	body.add_child(field)
-	return field
+	_button("Gửi cho công an", _send)
 
 
 ## Thư công an về ba người xưng là con trai: ảnh gia đình, ba ảnh, ô trả lời một chữ.
@@ -130,10 +118,9 @@ func _reply_heir(letter: String) -> void:
 
 
 func _send() -> void:
-	var problem := _state.send_mail(_person, _evidence)
+	var problem := _state.send_mail(_person)
 	if problem.is_empty():
 		_person = ""
-		_evidence = ""
 		_notice = "Đã gửi. Công an sẽ phản hồi trong thời gian sớm nhất, hãy thường xuyên kiểm tra mail."
 		changed.emit()
 	else:
@@ -144,7 +131,7 @@ func _send() -> void:
 func _read(witness_id: String) -> void:
 	var who := str(_state.petitions[witness_id].get("name", witness_id))
 	if _state.read_reply(witness_id):
-		_notice = "Thư được duyệt. Sang ngày %d: %s đã có mặt ở văn phòng." % [_state.day, who]
+		_notice = "Thư được duyệt. Sang ngày %d: %s đã có mặt ở văn phòng. Sổ có thêm một mảnh ghi chú về người này." % [_state.day, who]
 	else:
 		_notice = "Công an từ chối: %s" % _state.petitions[witness_id]["reason"]
 	changed.emit()

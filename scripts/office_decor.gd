@@ -1,12 +1,12 @@
 class_name OfficeDecor
 extends HouseDecor
 ## Văn phòng thám tử — không gian chính của game (thay căn nhà phố dùng để thử nghiệm).
-## Một phòng 10 x 8 m, trần cao 2,8 m: cửa kính mờ "DETECTIVE RONK" và cửa sổ mành ở tường Bắc/Tây, bảng chứng cứ
+## Một phòng 10 x 8 m, trần cao 2,8 m: cửa kính mờ "DETECTIVE RONK" và cửa sổ mành ở tường Bắc/Tây, bảng liên kết
 ## ghim dây đỏ và tủ hồ sơ ở tường Đông, bàn làm việc có máy chữ, điện thoại bàn, đèn bàn, két sắt, giá sách, mắc áo.
 ## Dựng bằng mesh gốc Godot cùng bộ helper và bảng màu với HouseDecor (kế thừa), không dùng asset ngoài.
 ## Người chơi vào từ phía Nam, nhìn về hướng Bắc. Đèn pin nằm trên sàn cạnh cửa ra vào.
 ##
-## Vật tương tác (nhóm "interactable", main.gd tự nối tín hiệu): két sắt, tài liệu, điện thoại, ngăn kéo, bảng chứng cứ.
+## Vật tương tác (nhóm "interactable", main.gd tự nối tín hiệu): két sắt, tài liệu, điện thoại, ngăn kéo, bảng liên kết.
 ## Muốn đổi bố trí: sửa hàm _build_xxx tương ứng.
 
 const OFFICE_W := 10.0
@@ -329,7 +329,7 @@ func _chair(parent: Node3D, pos: Vector3, facing: float, color: Color, with_arms
 	_add_solid(c, Vector3(0, 0.5, 0), Vector3(0.6, 1.0, 0.6))
 
 
-# --- Tường Đông: bảng chứng cứ và tủ hồ sơ -----------------------------------------------
+# --- Tường Đông: bảng liên kết và tủ hồ sơ -----------------------------------------------
 
 func _build_board_wall() -> void:
 	var hw := OFFICE_W / 2.0
@@ -393,7 +393,7 @@ func _build_storage() -> void:
 	var s := Node3D.new()
 	s.name = "Storage"
 	add_child(s)
-	# Hai tủ hồ sơ sắt ba ngăn sát tường Đông (phía Bắc và phía Nam bảng chứng cứ).
+	# Hai tủ hồ sơ sắt ba ngăn sát tường Đông (phía Bắc và phía Nam bảng liên kết).
 	_file_cabinet(s, Vector3(hw - 0.4, 0, -3.0), -90.0)
 	_file_cabinet(s, Vector3(hw - 0.4, 0, 1.25), -90.0)
 	_file_cabinet(s, Vector3(hw - 0.4, 0, 2.05), -90.0)
@@ -613,11 +613,11 @@ func _build_interactables() -> void:
 	drawer_use.position = DESK_POS + Vector3(-0.82, 0.4, 0.55)
 	add_child(drawer_use)
 	# Văn phòng không có vật chứng: mọi vật chứng nằm ở hiện trường (xem house_decor.gd).
-	# Nhấn D trước bảng chứng cứ để xem tiến trình của màn (bảng mở rộng toàn màn hình).
+	# Nhấn D trước bảng liên kết để xem tiến trình của màn (bảng mở rộng toàn màn hình).
 	var board_use := UsePoint.new()
 	board_use.name = "BoardUse"
 	board_use.action = &"open_board"
-	board_use.prompt_text = "Xem bảng chứng cứ"
+	board_use.prompt_text = "Xem bảng liên kết"
 	board_use.reach = 3.4
 	board_use.size = Vector3(0.6, 1.5, 2.7)
 	board_use.position = Vector3(hw - 0.3, 1.62, -1.25)

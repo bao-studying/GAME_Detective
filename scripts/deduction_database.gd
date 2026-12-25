@@ -1,6 +1,6 @@
 class_name DeductionDatabase
 extends RefCounted
-## Đọc data/deductions.json: dữ liệu bảng chứng cứ của từng vụ án (bố cục thẻ, các sợi chỉ đỏ hợp lệ,
+## Đọc data/deductions.json: dữ liệu bảng liên kết của từng vụ án (bố cục thẻ, các sợi chỉ đỏ hợp lệ,
 ## số suy luận cần có và câu hỏi kết luận). Nạp bằng load() để file có mặt trong bản xuất web.
 
 const PATH := "res://data/deductions.json"

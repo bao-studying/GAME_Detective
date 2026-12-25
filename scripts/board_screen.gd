@@ -1,6 +1,6 @@
 class_name BoardScreen
 extends CanvasLayer
-## Bảng chứng cứ ở văn phòng (nhấn D để xem): mở rộng ra toàn màn hình, hiện tiến trình của màn đang chơi.
+## Bảng liên kết ở văn phòng (nhấn D để xem): mở rộng ra toàn màn hình, hiện tiến trình của màn đang chơi.
 ## - Không có ô cố định: chọn món ở khay (ghi chú trong sổ, đồ đã xem xét) để ghim, kéo thân thẻ để đặt tuỳ ý,
 ##   kéo từ ghim đỏ sang thẻ khác để đối chiếu, bấm X để gỡ (thẻ về khay).
 ## - Đối chiếu: kéo chỉ từ thẻ này sang thẻ kia, chọn "Liên quan" hoặc "Không liên quan" (ConclusionScreen).
@@ -151,7 +151,7 @@ func _build_ui() -> void:
 	head.add_theme_constant_override("separation", 18)
 	col.add_child(head)
 	var title := Label.new()
-	title.text = "BẢNG CHỨNG CỨ"
+	title.text = "BẢNG LIÊN KẾT"
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", C_AMBER)
 	head.add_child(title)

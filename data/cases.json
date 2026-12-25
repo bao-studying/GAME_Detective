@@ -13,10 +13,10 @@
 			"start_yaw": 180.0,
 			"areas": ["Phòng khách", "Nhà bếp", "Sân sau", "Hiên nhà"],
 			"file": {
-				"victim": "",
+				"victim": "Đoàn Văn Lâm",
 				"found_time": "",
 				"address": "",
-				"victim_photo": ""
+				"victim_photo": "res://art/people/victim.jpg"
 			}
 		}
 	]

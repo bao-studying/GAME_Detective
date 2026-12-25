@@ -42,7 +42,7 @@ const FILE_FIELDS := [
 
 
 ## Các dòng đã điền cho từng ô của hồ sơ: { field_id: [text, ...] }. Ô nào chưa có suy luận thì không có khoá.
-## Mỗi suy luận đúng (nối chỉ đỏ ở bảng chứng cứ) điền các ô khai báo trong "fills" của sợi chỉ đó.
+## Mỗi suy luận đúng (nối chỉ đỏ ở bảng liên kết) điền các ô khai báo trong "fills" của sợi chỉ đó.
 static func filled_fields(case_id: String, deductions: Array) -> Dictionary:
 	var out := {}
 	var board := DeductionDatabase.get_case(case_id)

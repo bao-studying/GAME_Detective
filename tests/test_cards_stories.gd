@@ -57,7 +57,7 @@ func _initialize() -> void:
 	# Giấy triệu tập vẫn chạy như cũ.
 	var s := CaseProgress.new()
 	s.add_clue("clue_cigar_butt")
-	check(s.send_mail("Em trai gia chủ", "Tàn thuốc lá") == "", "gửi thư")
+	check(s.send_mail("Đoàn Minh Đức") == "", "gửi thư")
 	s.tick(10.0)
 	check(s.read_reply(w) and s.is_present(w), "duyệt thì sang ngày và có mặt")
 

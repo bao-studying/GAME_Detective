@@ -59,7 +59,7 @@
 					"a": "clue_cigar_butt",
 					"b": "ref_cigarettes",
 					"title": "Điếu thuốc lạ",
-					"conclusion": "Một người ngoài đã hút thuốc ở đây cách đây không lâu.",
+					"conclusion": "Một người ngoài đã hút thuốc ở đây cách đây không lâu?",
 					"fills": [
 						{
 							"field": "what",
@@ -76,7 +76,7 @@
 					"a": "clue_torn_cloth",
 					"b": "ref_coats",
 					"title": "Áo len xám",
-					"conclusion": "Người mặc áo len xám không phải gia chủ đã đi sát tủ bếp và bị móc rách áo.",
+					"conclusion": "Người mặc áo len xám không phải gia chủ đã đi sát tủ bếp và bị móc rách áo?",
 					"fills": [
 						{
 							"field": "who",
@@ -89,7 +89,7 @@
 					"a": "clue_office_phone",
 					"b": "clue_office_drawer",
 					"title": "Hồi còi và mỏ neo",
-					"conclusion": "Cuộc gọi lúc 0 giờ nhiều khả năng đến từ khu bến tàu.",
+					"conclusion": "Cuộc gọi lúc 0 giờ nhiều khả năng đến từ khu bến tàu?",
 					"fills": [
 						{
 							"field": "where",
@@ -106,7 +106,7 @@
 					"a": "clue_office_safe",
 					"b": "ref_toolbox",
 					"title": "Vết xước quanh đĩa xoay",
-					"conclusion": "Có người mang theo dụng cụ đầu mảnh và dò mật mã.",
+					"conclusion": "Có người mang theo dụng cụ đầu mảnh và dò mật mã?",
 					"fills": [
 						{
 							"field": "how",
@@ -119,7 +119,7 @@
 					"a": "clue_office_folder",
 					"b": "ref_file_index",
 					"title": "Trang bị mất",
-					"conclusion": "Kẻ đột nhập cần biết người làm chứng là ai và ở đâu.",
+					"conclusion": "Kẻ đột nhập cần biết người làm chứng là ai và ở đâu?",
 					"fills": [
 						{
 							"field": "why",
@@ -132,7 +132,7 @@
 					"a": "clue_office_folder",
 					"b": "clue_office_board",
 					"title": "Khuôn mặt để trống",
-					"conclusion": "Có thể còn một người chưa rõ tên đứng sau chuyện này.",
+					"conclusion": "Có thể còn một người chưa rõ tên đứng sau chuyện này?",
 					"fills": [
 						{
 							"field": "who",
@@ -145,7 +145,7 @@
 					"a": "clue_cigar_butt",
 					"b": "clue_office_drawer",
 					"title": "Thuốc và hộp diêm",
-					"conclusion": "Đáng kiểm tra xem người hút thuốc này có lui tới quán bar đó không.",
+					"conclusion": "Đáng kiểm tra xem người hút thuốc này có lui tới quán bar đó không?",
 					"fills": [
 						{
 							"field": "where",
@@ -154,11 +154,19 @@
 					]
 				},
 				{
+					"id": "link_brother_smoke",
+					"a": "clue_cigar_butt",
+					"b": "who_witness_brother",
+					"title": "Tàn thuốc và người em",
+					"conclusion": "Tàn thuốc lạ là của Đoàn Minh Đức?",
+					"fills": []
+				},
+				{
 					"id": "link_brother_lie",
 					"a": "testimony_brother_q0",
 					"b": "clue_cigar_butt",
 					"title": "Lời khai không khớp",
-					"conclusion": "Lời khai \"gặp lần cuối tuần trước\" của người em đáng ngờ.",
+					"conclusion": "Lời khai \"gặp lần cuối tuần trước\" của Đoàn Minh Đức đáng ngờ?",
 					"fills": []
 				}
 			],
@@ -176,7 +184,7 @@
 					},
 					{
 						"id": "suspect_brother",
-						"name": "Em trai gia chủ"
+						"name": "Đoàn Minh Đức"
 					}
 				],
 				"culprit": "suspect_barman",

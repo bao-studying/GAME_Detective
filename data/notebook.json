@@ -1,8 +1,8 @@
 {
 	"case": "case_demo_house",
 	"suspects": [
-		{"id": "khai", "name": "Trần Văn Khải", "short": "Khải", "summons": ["heir_real", "heir_fake"]},
-		{"id": "brother", "name": "Em trai gia chủ", "short": "Chú", "summons": ["witness_brother"]},
+		{"id": "khai", "name": "Đoàn Văn Khải", "short": "Khải", "summons": ["heir_real", "heir_fake"]},
+		{"id": "brother", "name": "Đoàn Minh Đức", "short": "Đức", "summons": ["witness_brother"]},
 		{"id": "neighbor", "name": "Hàng xóm (tạm)", "short": "H.xóm", "story": "intro_case_demo_house"}
 	],
 	"weapons": [

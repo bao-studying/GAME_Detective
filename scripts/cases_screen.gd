@@ -288,7 +288,7 @@ func _show_detail() -> void:
 
 
 ## Hồ sơ vụ án: phần điền sẵn (nạn nhân, giờ phát hiện, địa chỉ, ảnh, câu chuyện ban đầu) và sáu ô câu hỏi.
-## Ô để trống ("Chưa rõ") sẽ tự điền khi người chơi nối đúng chỉ đỏ ở bảng chứng cứ.
+## Ô để trống ("Chưa rõ") sẽ tự điền khi người chơi nối đúng chỉ đỏ ở bảng liên kết.
 func _build_case_file(c: Dictionary) -> void:
 	for child in _file_box.get_children():
 		child.queue_free()

@@ -1,7 +1,7 @@
 class_name CaseProgress
 extends RefCounted
 ## Toàn bộ tiến trình vụ án ở một chỗ: ghi chú vật chứng trong sổ, túi công cụ, suy luận, cờ "đã đến", ngày, giấy triệu tập,
-## lời khai và kết quả buộc tội. Máy tính, bảng chứng cứ, hỏi cung và màn buộc tội cùng đọc từ đây.
+## lời khai và kết quả buộc tội. Máy tính, bảng liên kết, hỏi cung và màn buộc tội cùng đọc từ đây.
 ## Không đụng tới giao diện và file: main.gd lo lưu (to_save) và tải (load_save).
 
 const MIN_EVIDENCE := 2
@@ -20,11 +20,11 @@ var deductions: Array[String] = []
 var solved_cases: Array[String] = []
 var visited_cases: Array[String] = []
 var testimonies: Array[String] = []
-## Nhân chứng đã trình giấy tờ (thẻ hồ sơ "who_<id>").
+## Người đã được triệu tập: mỗi người một mảnh ghi chú "who_<id>", nối được với vật chứng.
 var profiles: Array[String] = []
 ## Trang truyện đã xem (id nhân vật).
 var stories_seen: Array[String] = []
-## Thư triệu tập đã gửi: id người (hoặc unknown_<n>) -> {name, text, status: waiting|approved|rejected, reason, left, read, brand?}.
+## Thư triệu tập đã gửi: id người (hoặc unknown_<n>) -> {name, text, status: waiting|approved|rejected, reason, left, read}.
 var petitions: Dictionary = {}
 ## Id nhân chứng -> ngày người đó có mặt ở văn phòng.
 var summons: Dictionary = {}
@@ -167,7 +167,7 @@ static func card_label(id: String) -> String:
 
 ## Người có mặt trình giấy tờ: nhận thẻ hồ sơ. True nếu là thẻ mới.
 func receive_papers(witness_id: String) -> bool:
-	if not is_present(witness_id) or witness_id in profiles or InterrogationDatabase.get_witness(witness_id).get("no_papers", false):
+	if not is_present(witness_id) or witness_id in profiles:
 		return false
 	profiles.append(witness_id)
 	return true
@@ -224,46 +224,31 @@ func petition_status(witness_id: String) -> String:
 	return str(petitions.get(witness_id, {}).get("status", ""))
 
 
-## Gửi thư triệu tập: viết gì cũng gửi được, công an xét nội dung rồi trả lời sau vài giây.
+## Gửi thư triệu tập: chỉ cần họ tên, công an trả lời sau vài giây.
 ## Trả về "" nếu đã gửi, ngược lại là lý do chưa gửi.
-func send_mail(person: String, evidence: String) -> String:
-	var who := person.strip_edges()
+func send_mail(person: String) -> String:
+	var who := " ".join(person.strip_edges().split(" ", false))
 	if who.is_empty():
-		return "Hãy viết tên người cần triệu tập."
-	var found := _judge(who, evidence)
+		return "Hãy viết họ tên người cần triệu tập."
+	var found := _judge(who)
 	var id := str(found.get("id", "unknown_%d" % petitions.size()))
 	if petition_status(id) == "waiting":
 		return "Đã có thư về người này đang chờ công an trả lời."
 	if petition_status(id) == "approved":
 		return "Người này đã được duyệt triệu tập rồi."
-	var letter := {"name": who, "text": evidence.strip_edges(), "status": "waiting", "reason": str(found.get("reason", "")),
+	petitions[id] = {"name": who, "status": "waiting", "reason": str(found.get("reason", "")),
 			"left": randf_range(REPLY_MIN, REPLY_MAX), "read": false}
-	if found.has("brand"):
-		letter["brand"] = found["brand"]
-	petitions[id] = letter
 	return ""
 
 
-## Công an xét thư: {id?, reason ("" là duyệt), brand?}. Không đòi phải phá tới bước nào trước.
-func _judge(who: String, evidence: String) -> Dictionary:
+## Công an tìm người theo đúng họ tên: {id?, reason ("" là duyệt)}.
+func _judge(who: String) -> Dictionary:
 	if _plain(who) == _plain(str(HeirData.get_data().get("son_name", ""))):
 		return _judge_heir()
 	for w in InterrogationDatabase.all_witnesses():
-		if w.get("hidden", false) and not w.has("aliases"):
-			continue
-		var names: Array = [w.get("name", "")] + (w.get("aliases", []) as Array)
-		if not names.any(func(n: Variant) -> bool: return _plain(str(n)) == _plain(who)):
-			continue
-		var words: Array = (w.get("basis_words", []) as Array) \
-				+ [ClueDatabase.get_clue(str(w.get("basis", ""))).get("name", "")]
-		for word in words:
-			if not _plain(str(word)).is_empty() and _plain(evidence).contains(_plain(str(word))):
-				var out := {"id": str(w.get("id", "")), "reason": ""}
-				if _plain(str(word)) == _plain(str(w.get("brand", ""))):
-					out["brand"] = w["brand"]
-				return out
-		return {"id": str(w.get("id", "")), "reason": "Vật chứng nêu trong thư chưa đủ làm căn cứ."}
-	return {"reason": "Không xác định được người nào theo tên này."}
+		if not w.get("hidden", false) and _plain(str(w.get("name", ""))) == _plain(who):
+			return {"id": str(w.get("id", "")), "reason": ""}
+	return {"reason": "Không xác định được người nào theo họ tên này."}
 
 
 ## Người con trai: ai đến tuỳ chữ đã trả lời thư xác minh; viết lại sau khi người giả đến thì người thật đến.
@@ -327,6 +312,9 @@ func read_reply(witness_id: String) -> bool:
 	if witness_id == "heir_real" and heir.get("resent", false):
 		summons.erase("heir_fake")
 		heir["escaped"] = true
+		profiles.erase("heir_fake")
+		pins.erase("who_heir_fake")
+	receive_papers(witness_id)
 	return true
 
 
@@ -499,6 +487,9 @@ func load_save(data: Dictionary) -> void:
 	_fill(stories_seen, data.get("stories_seen", []))
 	petitions = (data.get("petitions", {}) as Dictionary).duplicate(true)
 	_upgrade_petitions()
+	# Bản lưu cũ: người đã đến mà chưa có mảnh ghi chú thì bổ sung.
+	for id in summons:
+		receive_papers(str(id))
 	refused = (data.get("refused", {}) as Dictionary).duplicate(true)
 	var saved_summons: Dictionary = data.get("summons", {})
 	for id in saved_summons:
@@ -537,5 +528,4 @@ func _upgrade_petitions() -> void:
 		var w := InterrogationDatabase.get_witness(str(id))
 		var fine: bool = str(p.get("basis", "")) in [str(w.get("basis", "")), "heir_mail"]
 		p["name"] = str(w.get("name", id))
-		p["text"] = str(p.get("brand", ClueDatabase.get_clue(str(p.get("basis", ""))).get("name", "")))
 		p["reason"] = "" if fine else "Vật chứng nêu trong thư chưa đủ làm căn cứ."
