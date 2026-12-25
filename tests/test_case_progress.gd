@@ -82,9 +82,7 @@ func test_conclude_needs_main_fields() -> void:
 
 
 func _summon(p: CaseProgress) -> void:
-	p.summons["heir_real"] = 1   # con trai phải được triệu tập trước
-	p.draft_petition(WITNESS, "clue_office_drawer")
-	p.send_petition(WITNESS)
+	p.petitions[WITNESS] = {"name": WITNESS, "status": "waiting", "reason": "", "left": 5.0, "read": false}
 	p.tick(60.0)
 	p.read_reply(WITNESS)
 

@@ -8,7 +8,6 @@ signal closed
 
 const LABELS := {
 	"tool_notebook": ["Sổ tay", "look"],
-	"tool_petition": ["Đơn đề nghị triệu tập", "paper"],
 }
 ## Camera so với gốc ngăn kéo lúc đóng.
 const EYE := Vector3(0.0, 0.66, 0.82)

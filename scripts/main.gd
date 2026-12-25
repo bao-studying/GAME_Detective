@@ -30,7 +30,6 @@ var inventory_screen: InventoryScreen
 var board_screen: BoardScreen
 var accusation_screen: AccusationScreen
 var interrogation_screen: InterrogationScreen
-var petition_screen: PetitionScreen
 var grid_screen: NotebookGridScreen
 var mail_screen: MailScreen
 var story_screen: StoryScreen
@@ -81,13 +80,6 @@ func _ready() -> void:
 		hud.set_controls_visible(true)
 		_on_cases_closed())
 	interrogation_screen.changed.connect(_on_interrogation_changed)
-	petition_screen = PetitionScreen.new()
-	petition_screen.name = "PetitionScreen"
-	add_child(petition_screen)
-	petition_screen.closed.connect(_on_cases_closed)
-	petition_screen.changed.connect(func() -> void:
-		_save()
-		_refresh_idea())
 	mail_screen = MailScreen.new()
 	mail_screen.name = "MailScreen"
 	cases_screen.add_child(mail_screen)
@@ -138,15 +130,11 @@ func _ready() -> void:
 	_wire_location()
 	Dialogic.timeline_ended.connect(_on_dialogue_ended)
 
-	petition_screen.notebook_requested.connect(_open_notebook)
 	grid_screen = NotebookGridScreen.new()
 	grid_screen.name = "NotebookGridScreen"
 	add_child(grid_screen)
 	grid_screen.changed.connect(_save)
 	grid_screen.closed.connect(_on_cases_closed)
-	petition_screen.grid_requested.connect(func() -> void:
-		petition_screen.close(false)
-		grid_screen.open(progress))
 	notebook.closed.connect(_on_notebook_closed)
 
 	# Sự kiện 1: bóng đen trèo tường ở sân sau.
@@ -261,7 +249,6 @@ func _on_use_point(action: StringName) -> void:
 ## Những món lấy được từ ngăn kéo (dùng như đèn pin: cầm, ném, dùng).
 const DRAWER_ITEMS := {
 	"tool_notebook": ["Sổ tay", "Sổ tay thám tử. Cầm trên tay rồi bấm Dùng để mở."],
-	"tool_petition": ["Đơn đề nghị triệu tập", "Tờ đơn có dấu đỏ. Cầm trên tay rồi bấm Dùng để viết."],
 }
 
 
@@ -530,13 +517,10 @@ func _use() -> void:
 		_interact()
 	elif held_id == "tool_flashlight":
 		player.toggle_flashlight()
-	elif held_id == "tool_notebook" or held_id == "tool_petition":
+	elif held_id == "tool_notebook":
 		player.velocity = Vector3.ZERO
 		player.set_physics_process(false)
-		if held_id == "tool_notebook":
-			_open_notebook()
-		else:
-			petition_screen.open_form(progress)
+		_open_notebook()
 	elif not held_id.is_empty():
 		hud.show_message("Chưa dùng được món này ở đây.")
 
@@ -690,7 +674,6 @@ func _is_examine(item: Interactable) -> bool:
 
 ## Trang manh mối trong cuốn sổ (sổ lấy từ ngăn kéo ở văn phòng).
 func _open_notebook() -> void:
-	petition_screen.close(false)
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
 	notebook.open(progress)
@@ -763,7 +746,7 @@ func _toggle_bag() -> void:
 	if inventory_screen.visible:
 		inventory_screen.close()
 		return
-	if Dialogic.current_timeline != null or drawer_view.active or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or grid_screen.visible or story_screen.visible or _traveling:
+	if Dialogic.current_timeline != null or drawer_view.active or notebook.visible or cases_screen.visible or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or grid_screen.visible or story_screen.visible or _traveling:
 		return
 	player.velocity = Vector3.ZERO
 	player.set_physics_process(false)
@@ -812,7 +795,7 @@ func _on_dialogue_ended() -> void:
 
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
-	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or drawer_view.active or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or petition_screen.visible or grid_screen.visible or story_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
+	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or drawer_view.active or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or grid_screen.visible or story_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
 
 
 func _on_too_far(_item: Interactable) -> void:

@@ -1,6 +1,6 @@
 class_name DeskItemMesh
 extends RefCounted
-## Mô hình các món giấy tờ (sổ tay, đơn triệu tập) và đồ lặt vặt trong ngăn kéo.
+## Mô hình các món giấy tờ (sổ tay) và đồ lặt vặt trong ngăn kéo.
 ## Dùng chung cho đồ nằm trong ngăn kéo và đồ đã ném ra sàn. Gốc ở mặt đáy, chiều dài theo trục Z.
 
 const LEATHER := Color(0.34, 0.19, 0.09)
@@ -20,13 +20,6 @@ static func build(parent: Node3D, id: String) -> bool:
 			_box(parent, Vector3(-0.078, 0.025, 0), Vector3(0.018, 0.05, 0.232), LEATHER.darkened(0.1))
 			_box(parent, Vector3(0.048, 0.051, 0), Vector3(0.014, 0.005, 0.234), Color(0.09, 0.07, 0.06))
 			_box(parent, Vector3(-0.012, 0.051, -0.05), Vector3(0.07, 0.003, 0.035), BRASS.darkened(0.25))
-		"tool_petition":
-			_box(parent, Vector3(0, 0.004, 0), Vector3(0.18, 0.006, 0.25), PAGE)
-			_box(parent, Vector3(0, 0.008, -0.095), Vector3(0.11, 0.002, 0.014), INK)
-			for i in 7:
-				_box(parent, Vector3(-0.006 * (i % 3), 0.008, -0.062 + i * 0.019), Vector3(0.14 - 0.012 * (i % 3), 0.002, 0.005), INK.lightened(0.25))
-			_disc(parent, Vector3(0.045, 0.009, 0.085), 0.026, 0.004, SEAL)
-			_disc(parent, Vector3(0.045, 0.012, 0.085), 0.015, 0.002, SEAL.lightened(0.18))
 		"magnifier":
 			var ring := MeshInstance3D.new()
 			var torus := TorusMesh.new()

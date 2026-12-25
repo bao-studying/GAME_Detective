@@ -1,13 +1,13 @@
 class_name DeskDrawer
 extends Node3D
-## Ngăn kéo trên cùng của bàn làm việc: hộp gỗ trượt ra được, bên trong có sổ tay, đơn và đồ lặt vặt.
+## Ngăn kéo trên cùng của bàn làm việc: hộp gỗ trượt ra được, bên trong có sổ tay và đồ lặt vặt.
 ## Gốc đặt ở mặt trước ngăn kéo khi đóng; kéo ra theo +Z.
 
 const WIDTH := 0.56
 const DEPTH := 0.46
 const SLIDE := 0.45
 ## Chỗ nằm của các món nhặt được (so với gốc ngăn kéo).
-const SLOTS := {"tool_notebook": Vector3(-0.155, -0.022, -0.23), "tool_petition": Vector3(0.155, -0.022, -0.23)}
+const SLOTS := {"tool_notebook": Vector3(-0.155, -0.022, -0.23)}
 
 var _tray: Node3D
 var _items: Dictionary = {}

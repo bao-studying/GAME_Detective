@@ -1,12 +1,15 @@
 class_name MailScreen
 extends ModalPanel
-## Hộp mail công an trên máy tính: gửi đơn đã viết, xem trạng thái Chờ duyệt / Đã duyệt / Từ chối.
+## Hộp mail công an trên máy tính: tự viết thư triệu tập (tên người, vật chứng), xem Chờ duyệt / Đã duyệt / Từ chối.
 
-## Gửi đơn hoặc đọc phản hồi (main lưu game và cập nhật người ở văn phòng).
+## Gửi thư hoặc đọc phản hồi (main lưu game và cập nhật người ở văn phòng).
 signal changed
 
 var _state: CaseProgress
 var _notice := ""
+## Đang viết dở (giữ lại khi mail vẽ lại).
+var _person := ""
+var _evidence := ""
 
 
 func open(state: CaseProgress) -> void:
@@ -21,37 +24,57 @@ func refresh() -> void:
 	_text("MAIL CÔNG AN", 28, C_STAMP)
 	if not _notice.is_empty():
 		_text(_notice, 20, C_STAMP)
+	_compose()
 	_heir_mail()
 	for id in _state.petitions:
 		var p: Dictionary = _state.petitions[id]
-		var who := str(InterrogationDatabase.get_witness(str(id)).get("name", id))
 		if p.has("brand") and p["status"] == "approved":
 			_text(str(InterrogationDatabase.get_witness(str(id)).get("police_note", "")), 19, C_STAMP)
-		var basis := "hãng thuốc %s" % p["brand"] if p.has("brand") else "thư xác minh của công an" if p["basis"] == "heir_mail" else str(ClueDatabase.get_clue(str(p["basis"])).get("name", p["basis"]))
-		_text("Đơn triệu tập: %s  ·  căn cứ: %s" % [who, basis], 20)
+		var about := "" if str(p.get("text", "")).is_empty() else "  ·  vật chứng: %s" % p["text"]
+		_text("Thư triệu tập: %s%s" % [p.get("name", id), about], 20)
 		if id == "heir_fake" and p["status"] == "approved":
 			_text(str(HeirData.get_data().get("wrong_note", "")), 18, C_STAMP)
 		if id == "heir_real" and p["read"] and _state.heir.get("escaped", false):
 			_text(str(HeirData.get_data().get("twist", "")), 19, C_STAMP)
 		match str(p["status"]):
-			"draft":
-				_button("Gửi cho công an", _send.bind(str(id)))
 			"waiting":
 				_text("Trạng thái: Chờ duyệt", 19)
 			"approved", "rejected":
 				var label := "Đã duyệt" if p["status"] == "approved" else "Từ chối"
 				if p["read"]:
-					_text("Trạng thái: %s" % label, 19)
+					var why := "" if str(p["reason"]).is_empty() else "  ·  %s" % p["reason"]
+					_text("Trạng thái: %s%s" % [label, why], 19)
 				else:
 					_button("Phản hồi mới: %s  ·  Xem" % label, _read.bind(str(id)))
 	_button("Đóng mail", close)
 
 
+## Ô viết thư triệu tập: luôn mở, viết gì cũng gửi được.
+func _compose() -> void:
+	_text("VIẾT THƯ TRIỆU TẬP", 22, C_STAMP)
+	var person := _field("PersonName", "Tên người cần triệu tập", _person)
+	person.text_changed.connect(func(t: String) -> void: _person = t)
+	var evidence := _field("Evidence", "Vật chứng, lý do...", _evidence)
+	evidence.text_changed.connect(func(t: String) -> void: _evidence = t)
+	person.text_submitted.connect(func(_t: String) -> void: _send())
+	evidence.text_submitted.connect(func(_t: String) -> void: _send())
+	_button("Gửi cho công an", _send)
+
+
+func _field(node_name: String, hint: String, value: String) -> LineEdit:
+	var field := LineEdit.new()
+	field.name = node_name
+	field.placeholder_text = hint
+	field.text = value
+	field.max_length = 80
+	field.custom_minimum_size = Vector2(0, 56)
+	body.add_child(field)
+	return field
+
+
 ## Thư công an về ba người xưng là con trai: ảnh gia đình, ba ảnh, ô trả lời một chữ.
 func _heir_mail() -> void:
 	if not _state.has_heir_mail():
-		if _state.petitions.is_empty():
-			_text("Chưa có thư nào.")
 		return
 	if not _state.heir.get("seen", false):
 		_state.heir["seen"] = true
@@ -106,18 +129,23 @@ func _reply_heir(letter: String) -> void:
 	refresh.call_deferred()
 
 
-func _send(witness_id: String) -> void:
-	if _state.send_petition(witness_id):
+func _send() -> void:
+	var problem := _state.send_mail(_person, _evidence)
+	if problem.is_empty():
+		_person = ""
+		_evidence = ""
 		_notice = "Đã gửi. Công an sẽ phản hồi trong thời gian sớm nhất, hãy thường xuyên kiểm tra mail."
 		changed.emit()
+	else:
+		_notice = problem
 	refresh.call_deferred()
 
 
 func _read(witness_id: String) -> void:
-	var who := str(InterrogationDatabase.get_witness(witness_id).get("name", witness_id))
+	var who := str(_state.petitions[witness_id].get("name", witness_id))
 	if _state.read_reply(witness_id):
-		_notice = "Đơn được duyệt. Sang ngày %d: %s đã có mặt ở văn phòng." % [_state.day, who]
+		_notice = "Thư được duyệt. Sang ngày %d: %s đã có mặt ở văn phòng." % [_state.day, who]
 	else:
-		_notice = "Đơn bị từ chối vì thiếu căn cứ. Viết lại đơn với chứng cứ liên quan hơn."
+		_notice = "Công an từ chối: %s" % _state.petitions[witness_id]["reason"]
 	changed.emit()
 	refresh.call_deferred()

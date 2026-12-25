@@ -97,6 +97,8 @@
 			"profile": "Người nhà của gia chủ.",
 			"hidden": true,
 			"brand": "MalPo",
+			"aliases": ["Em trai gia chủ", "Em trai nạn nhân", "Em trai của bố", "Em trai", "Chú"],
+			"basis_words": ["MalPo", "Tàn thuốc", "Đầu lọc"],
 			"police_note": "Lời nhắn từ cảnh sát: Đúng thật, chúng tôi đã đột xuất kiểm tra túi quần của em trai gia chủ, đúng là hãng thuốc ấy (MalPo). Chúng tôi đã gửi giấy triệu tập, em trai gia chủ sẽ xuất hiện vào ngày mai để phục vụ lấy lời khai."
 		},
 		{
