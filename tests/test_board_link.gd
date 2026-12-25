@@ -19,6 +19,7 @@ func _initialize() -> void:
 	await process_frame
 	board.deduction_confirmed.connect(func(id: String) -> void: state.add_deduction(id))
 	board.open(state)
+	await process_frame   # đợi bảng dàn xong mới biết chỗ trống
 	for id in [A, B, WRONG]:
 		board._pin(id)
 	await process_frame
@@ -46,15 +47,27 @@ func _initialize() -> void:
 	board._try_link(A, B)
 	check(not board._conclusion.visible, "đã đối chiếu xong thì không mở lại")
 
-	# Nhiều thẻ thì thẻ nhỏ lại, gỡ bớt thì to ra.
-	check(board._zoom_for(3) < 1.0 and board._zoom_for(20) < board._zoom_for(10), "thẻ nhỏ dần khi ghim nhiều")
-	check(is_equal_approx(board._cards.scale.x, board._zoom_for(3)), "lớp thẻ đã thu nhỏ")
+	# Thu phóng và kéo mặt bảng.
+	var mid: Vector2 = board._catcher.position + board._catcher.size / 2.0
+	var zoom: float = board._zoom
+	board.zoom_at(mid, 1.2)
+	check(board._zoom > zoom, "phóng to")
+	board.zoom_at(mid, 0.001)
+	check(is_equal_approx(board._zoom, board._min_zoom()), "thu nhỏ có giới hạn")
+	board.zoom_at(mid, 100.0)
+	check(is_equal_approx(board._zoom, board.MAX_ZOOM), "phóng to có giới hạn")
+	var pan: Vector2 = board._pan
+	board.pan_by(Vector2(-40, -30))
+	check(board._pan.is_equal_approx(pan + Vector2(-40, -30)), "kéo được mặt bảng")
+	board.fit_view()
 
-	# Kéo thả thật trên thẻ đã thu nhỏ: kéo từ ghim đỏ sang thẻ kia mở màn đối chiếu.
-	board._press_at(board._pin_pos(A))
+	# Kéo thả thật khi đã đổi cỡ nhìn: kéo từ ghim đỏ sang thẻ kia mở màn đối chiếu.
+	var from: Vector2 = board._pan + board._pin_pos(A) * board._zoom
+	var to: Vector2 = board._pan + (board._pin_pos(WRONG) + Vector2(0, 30)) * board._zoom
+	board._press_at(from)
 	check(board._drag_from == A, "bấm trúng ghim đỏ")
-	board._drag_to(board._pin_pos(WRONG) + Vector2(0, 30))
-	board._release_at(board._pin_pos(WRONG) + Vector2(0, 30))
+	board._drag_to(to)
+	board._release_at(to)
 	check(board._conclusion.visible, "thả lên thẻ kia thì mở đối chiếu")
 
 	print("OK" if _fails == 0 else "%d lỗi" % _fails)
