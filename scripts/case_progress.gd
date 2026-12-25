@@ -75,7 +75,7 @@ func pin(id: String, pos: Vector2) -> bool:
 
 func move_pin(id: String, pos: Vector2) -> void:
 	pins.erase(id)   # đưa lên trên cùng
-	pins[id] = [clampf(pos.x, 0.0, 1.0), clampf(pos.y, 0.0, 1.0)]
+	pins[id] = [clampf(pos.x, -20.0, 20.0), clampf(pos.y, -20.0, 20.0)]   # bảng nới rộng mọi phía, chỉ chặn số vô lý
 
 
 func pin_pos(id: String) -> Vector2:

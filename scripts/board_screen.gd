@@ -20,8 +20,16 @@ const CARD_SIZE := Vector2(184, 146)
 const PIN_POINT := Vector2(92, 7)
 const PIN_GRAB := 30.0
 const CLOSE_RECT := Rect2(144, 0, 40, 40)
-## Mặt bảng (đơn vị của thẻ). Vị trí ghim lưu theo tỉ lệ 0..1 trên mặt này.
-const WORLD := Vector2(1800, 1100)
+## Bảng không có khung cố định: mép bảng luôn cách ghi chú ngoài cùng ít nhất 10 cm (378 điểm ở 96 dpi).
+const MARGIN := 378.0
+## Cỡ bảng khi còn trống hoặc ghi chú còn gọn ở góc.
+const BASE := Vector2(900, 560)
+const MIN_ZOOM := 0.15
+## Đơn vị của vị trí đã lưu: điểm trên bảng = tỉ lệ x REF (tỉ lệ được phép âm hoặc lớn hơn 1).
+const REF := Vector2(1616, 954)
+## Kéo ghi chú sát mép màn hình thì bảng tự trượt theo.
+const EDGE := 48.0
+const EDGE_SPEED := 520.0
 const MAX_ZOOM := 1.6
 ## Cỡ nhìn mặc định khi mở; nhiều thẻ thì tự lùi ra cho thấy hết.
 const OPEN_ZOOM := 0.9
@@ -55,6 +63,10 @@ var _cards: Control
 var _zoom := OPEN_ZOOM
 var _pan := Vector2.ZERO
 var _world: Control
+var _cork: Panel
+var _grain: TextureRect
+var _rect := Rect2(Vector2.ZERO, BASE)
+var _pointer := Vector2.ZERO
 var _zoom_bar: HBoxContainer
 var _panning := false
 var _need_fit := false
@@ -194,14 +206,12 @@ func _build_ui() -> void:
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.add_child(back)
 	_world = Control.new()
-	_world.size = WORLD
 	_world.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.add_child(_world)
-	var cork := Panel.new()
-	cork.size = WORLD
-	cork.add_theme_stylebox_override("panel", _flat(C_CORK, 8, Color(0.28, 0.18, 0.1), 6))
-	cork.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_world.add_child(cork)
+	_cork = Panel.new()
+	_cork.add_theme_stylebox_override("panel", _flat(C_CORK, 8, Color(0.28, 0.18, 0.1), 6))
+	_cork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world.add_child(_cork)
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.09
 	var tex := NoiseTexture2D.new()
@@ -209,14 +219,13 @@ func _build_ui() -> void:
 	tex.width = 512
 	tex.height = 512
 	tex.seamless = true
-	var grain := TextureRect.new()
-	grain.texture = tex
-	grain.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	grain.stretch_mode = TextureRect.STRETCH_TILE
-	grain.size = WORLD
-	grain.modulate = Color(0.25, 0.14, 0.07, 0.55)
-	grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_world.add_child(grain)
+	_grain = TextureRect.new()
+	_grain.texture = tex
+	_grain.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_grain.stretch_mode = TextureRect.STRETCH_TILE
+	_grain.modulate = Color(0.25, 0.14, 0.07, 0.55)
+	_grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world.add_child(_grain)
 
 	var hint := Label.new()
 	hint.text = "Kéo thẻ để dời · kéo ghim đỏ để đối chiếu · kéo chỗ trống để di chuyển bảng."
@@ -228,16 +237,13 @@ func _build_ui() -> void:
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board.add_child(hint)
 	_strings = _StringLayer.new()
-	_strings.size = WORLD
 	_strings.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_strings.draw_cb = _draw_strings
 	_world.add_child(_strings)
 	_cards = Control.new()
-	_cards.size = WORLD
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_world.add_child(_cards)
 	_overlay = _StringLayer.new()
-	_overlay.size = WORLD
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw_cb = _draw_drag
 	_world.add_child(_overlay)
@@ -336,6 +342,7 @@ func _layout() -> void:
 	_tray.size = Vector2(bs.x - PAD_W - 34, TRAY_H)
 	_zoom_bar.reset_size()
 	_zoom_bar.position = _catcher.position + _catcher.size - _zoom_bar.size - Vector2(8, 4)
+	_update_board()
 	if _need_fit and _catcher.size.x > 0.0 and _catcher.size.y > 0.0:
 		_need_fit = false
 		_open_view()
@@ -351,8 +358,8 @@ func _open_view() -> void:
 ## Nút "Xem hết": gom mọi thẻ vào khung nhìn; bảng trống thì thấy cả mặt bảng.
 func fit_view() -> void:
 	if _holders.is_empty():
-		_zoom = _min_zoom()
-		_pan = Vector2.ZERO
+		_zoom = minf(_min_zoom(), 1.0)
+		_pan = _catcher.position + _catcher.size / 2.0 - _rect.get_center() * _zoom
 		_apply_view()
 	else:
 		_frame_cards(1.0)
@@ -373,9 +380,20 @@ func _frame_cards(limit: float) -> void:
 	_apply_view()
 
 
-## Thu nhỏ hết cỡ là thấy trọn mặt bảng.
+## Thu nhỏ hết cỡ là thấy trọn bảng.
 func _min_zoom() -> float:
-	return minf(_catcher.size.x / WORLD.x, _catcher.size.y / WORLD.y)
+	return clampf(minf(_catcher.size.x / _rect.size.x, _catcher.size.y / _rect.size.y), MIN_ZOOM, MAX_ZOOM)
+
+
+## Tính lại khung bảng theo các ghi chú. Đang kéo thì chỉ nới ra, để mép không co giật dưới con trỏ.
+func _update_board(grow_only := false) -> void:
+	var rect := Rect2(Vector2.ZERO, BASE)
+	for id in _holders:
+		rect = rect.merge(Rect2(_world_pos(str(id)), CARD_SIZE).grow(MARGIN))
+	_rect = rect.merge(_rect) if grow_only else rect
+	for node in [_cork, _grain]:
+		(node as Control).position = _rect.position
+		(node as Control).size = _rect.size
 
 
 ## Đổi cỡ nhìn, giữ nguyên điểm của mặt bảng đang nằm dưới at (toạ độ màn bảng).
@@ -395,13 +413,12 @@ func pan_by(delta: Vector2) -> void:
 	_apply_view()
 
 
-## Không cho kéo mặt bảng trôi khỏi vùng nhìn; mặt bảng nhỏ hơn vùng nhìn thì nằm giữa.
+## Bảng lớn hơn khung nhìn thì không để hở mép; nhỏ hơn thì nằm đâu cũng được, miễn còn trọn trong khung.
 func _apply_view() -> void:
-	var size := WORLD * _zoom
 	for i in 2:
-		var lo: float = _catcher.position[i] + _catcher.size[i] - size[i]
-		var hi: float = _catcher.position[i]
-		_pan[i] = (lo + hi) / 2.0 if lo > hi else clampf(_pan[i], lo, hi)
+		var a: float = _catcher.position[i] - _rect.position[i] * _zoom
+		var b: float = _catcher.position[i] + _catcher.size[i] - _rect.end[i] * _zoom
+		_pan[i] = clampf(_pan[i], minf(a, b), maxf(a, b))
 	_world.position = _pan
 	_world.scale = Vector2(_zoom, _zoom)
 	_redraw()
@@ -412,7 +429,7 @@ func _to_world(pos: Vector2) -> Vector2:
 
 
 func _world_pos(id: String) -> Vector2:
-	return _state.pin_pos(id) * (WORLD - CARD_SIZE)
+	return _state.pin_pos(id) * REF
 
 
 func _place(id: String) -> void:
@@ -451,6 +468,7 @@ func _rebuild_cards() -> void:
 		if str(id) in CaseProgress.case_card_ids(case_id):
 			_add_card(str(id))
 			_place(str(id))
+	_update_board()
 	_redraw()
 
 
@@ -491,9 +509,8 @@ func _refresh_tray() -> void:
 
 ## Chỗ trống đầu tiên đang nhìn thấy (không đè thẻ khác); hết chỗ thì xếp so le giữa khung nhìn.
 func _free_spot() -> Vector2:
-	var range_ := WORLD - CARD_SIZE
-	var from := _to_world(_catcher.position).clamp(Vector2.ZERO, range_)
-	var to := (_to_world(_catcher.position + _catcher.size) - CARD_SIZE).clamp(from, range_)
+	var from := _to_world(_catcher.position) + Vector2(4, 4)
+	var to := (_to_world(_catcher.position + _catcher.size) - CARD_SIZE).max(from)
 	var y := from.y
 	while y <= to.y:
 		var x := from.x
@@ -504,11 +521,11 @@ func _free_spot() -> Vector2:
 					free = false
 					break
 			if free:
-				return Vector2(x, y) / range_
+				return Vector2(x, y) / REF
 			x += 20.0
 		y += 20.0
 	var n := _holders.size()
-	return (from.lerp(to, 0.5) + Vector2(n % 5, n % 7) * 18.0) / range_
+	return (from.lerp(to, 0.5) + Vector2(n % 5, n % 7) * 18.0) / REF
 
 
 func _pin(id: String) -> void:
@@ -516,6 +533,8 @@ func _pin(id: String) -> void:
 		return
 	_add_card(id)
 	_place(id)
+	_update_board()
+	_apply_view()
 	_after_change()
 
 
@@ -524,6 +543,8 @@ func _unpin(id: String) -> void:
 		return
 	(_holders[id] as Node).queue_free()
 	_holders.erase(id)
+	_update_board()
+	_apply_view()
 	_after_change()
 
 
@@ -720,6 +741,7 @@ func _on_cork(screen_pos: Vector2) -> bool:
 
 func _press_at(pos: Vector2) -> void:
 	_press = pos
+	_pointer = pos
 	_moved = false
 	# Ghim đỏ được ưu tiên (vùng chạm rộng): kéo chỉ.
 	var ids := _holders.keys()
@@ -748,13 +770,44 @@ func _drag_to(pos: Vector2) -> void:
 		pan_by(pos - _press)
 		_press = pos
 		return
+	_pointer = pos
 	_drag_pos = _to_world(pos)
 	if pos.distance_to(_press) > 8.0:
 		_moved = true
 	if _move_id != "" and _moved:
-		_state.move_pin(_move_id, (_drag_pos - _grab) / (WORLD - CARD_SIZE))
-		_place(_move_id)
+		_move_card()
 	_redraw()
+
+
+func _move_card() -> void:
+	_state.move_pin(_move_id, (_drag_pos - _grab) / REF)
+	_place(_move_id)
+	_update_board(true)
+	_apply_view()
+
+
+## Giữ ghi chú (hoặc sợi chỉ) sát mép khung nhìn thì bảng trượt tiếp về phía đó.
+func _process(delta: float) -> void:
+	if not visible or (_drag_from == "" and not (_move_id != "" and _moved)):
+		return
+	var view := Rect2(_catcher.position, _catcher.size)
+	var push := Vector2.ZERO
+	for i in 2:
+		if _pointer[i] < view.position[i] + EDGE:
+			push[i] = 1.0
+		elif _pointer[i] > view.end[i] - EDGE:
+			push[i] = -1.0
+	if push == Vector2.ZERO:
+		return
+	var step := push * EDGE_SPEED * delta
+	if _move_id != "":
+		# Nới bảng theo ghi chú trước, rồi mới trượt khung nhìn.
+		_pan += step
+		_drag_pos = _to_world(_pointer)
+		_move_card()
+	else:
+		pan_by(step)
+		_drag_pos = _to_world(_pointer)
 
 
 func _release_at(pos: Vector2) -> void:
@@ -763,6 +816,9 @@ func _release_at(pos: Vector2) -> void:
 	_drag_from = ""
 	_move_id = ""
 	_panning = false
+	if moved_id != "" and _moved:
+		_update_board()   # thả ra thì bảng co về vừa đủ
+		_apply_view()
 	if from != "":
 		var target := _card_at(pos, from)
 		if target != "":
