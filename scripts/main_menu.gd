@@ -199,10 +199,28 @@ func _show_options() -> void:
 		GameSettings.volume = v
 		GameSettings.save_settings()
 		GameSettings.apply(get_viewport()), "%d%%", 100.0)
+	_fullscreen_option()
 	var back := _panel_button("Quay lại", true)
 	back.pressed.connect(_close_panel)
 	_panel_box.add_child(back)
 	btns[GameSettings.quality].grab_focus()
+
+
+func _fullscreen_option() -> void:
+	_label("Toàn màn hình")
+	if not Fullscreen.supported():
+		_text(Fullscreen.UNSUPPORTED)
+		return
+	var on := [Fullscreen.is_on()]
+	var b := _panel_button("", false)
+	var caption := func() -> void: b.text = "Tắt toàn màn hình" if on[0] else "Bật toàn màn hình"
+	caption.call()
+	b.pressed.connect(func() -> void:
+		Fullscreen.toggle()
+		# Trình duyệt đổi chế độ chậm một nhịp nên đổi chữ theo ý vừa bấm.
+		on[0] = not on[0]
+		caption.call())
+	_panel_box.add_child(b)
 
 
 func _slider(title: String, lo: float, hi: float, val: float, on_change: Callable, fmt: String, mult := 1.0) -> void:
