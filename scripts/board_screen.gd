@@ -46,6 +46,8 @@ const C_STRING := Color(0.80, 0.09, 0.09)
 const C_AMBER := Color(1.0, 0.78, 0.28)
 const C_TEXT := Color(0.92, 0.9, 0.84)
 const C_DIM := Color(0.62, 0.58, 0.5)
+## Màu dải phân loại và viền của ba loại mảnh giấy.
+const KIND_COLORS := {"person": Color(0.20, 0.36, 0.20), "evidence": Color(0.55, 0.13, 0.11), "lead": Color(0.14, 0.27, 0.45)}
 
 var case_id := "case_demo_house"
 
@@ -489,7 +491,7 @@ func _refresh_tray() -> void:
 		b.text = "+ " + CaseProgress.card_label(key)
 		b.custom_minimum_size = Vector2(0, 54)
 		var bg := _card_color(key)
-		b.add_theme_stylebox_override("normal", _flat(bg, 6, Color(0.55, 0.45, 0.28), 2))
+		b.add_theme_stylebox_override("normal", _flat(bg, 6, KIND_COLORS[CaseProgress.card_kind(key)], 3))
 		b.add_theme_stylebox_override("hover", _flat(bg.lightened(0.15), 6, C_AMBER, 2))
 		b.add_theme_stylebox_override("pressed", _flat(C_AMBER, 6, C_AMBER, 2))
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -501,7 +503,7 @@ func _refresh_tray() -> void:
 		_tray_box.add_child(b)
 	if _tray_box.get_child_count() == 0:
 		var l := Label.new()
-		l.text = "Khay trống. Ghi chú trong sổ, đồ đã xem, lời khai và hồ sơ sẽ hiện ở đây."
+		l.text = "Khay trống. Nhân vật, vật chứng và manh mối mới sẽ hiện ở đây."
 		l.add_theme_color_override("font_color", C_DIM)
 		l.add_theme_font_size_override("font_size", 19)
 		_tray_box.add_child(l)
@@ -556,17 +558,17 @@ func _after_change() -> void:
 
 
 func _card_color(id: String) -> Color:
-	if id.begins_with("ref_"):
-		return C_REF
-	if id.begins_with("testimony_"):
-		return Color(0.95, 0.83, 0.72)
-	if id.begins_with("who_"):
-		return Color(0.82, 0.88, 0.72)
+	match CaseProgress.card_kind(id):
+		"person":
+			return Color(0.84, 0.89, 0.74)
+		"lead":
+			return C_REF
 	return C_PAPER
 
 
 func _make_card(id: String) -> Control:
 	var clue := CaseProgress.card_info(id)
+	var kind := CaseProgress.card_kind(id)
 	var holder := Control.new()
 	holder.custom_minimum_size = CARD_SIZE
 	holder.size = CARD_SIZE
@@ -577,13 +579,13 @@ func _make_card(id: String) -> Control:
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := _card_color(id)
-	var border := Color(0.55, 0.45, 0.28)
+	var border: Color = KIND_COLORS[kind]
 	card.add_theme_stylebox_override("panel", _flat(bg, 4, border, 2))
 	holder.add_child(card)
 	var m := MarginContainer.new()
-	m.add_theme_constant_override("margin_left", 12)
-	m.add_theme_constant_override("margin_right", 12)
-	m.add_theme_constant_override("margin_top", 22)
+	m.add_theme_constant_override("margin_left", 6)
+	m.add_theme_constant_override("margin_right", 6)
+	m.add_theme_constant_override("margin_top", 20)
 	m.add_theme_constant_override("margin_bottom", 8)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(m)
@@ -591,25 +593,34 @@ func _make_card(id: String) -> Control:
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(v)
-	v.add_child(_card_label(str(clue.get("header", "")), 15, C_STAMP))
-	var n := _card_label(str(clue.get("name", id)), 17, C_INK)
-	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # tên dài không làm thẻ phình ra
-	v.add_child(n)
-	if id.begins_with("who_"):
-		# Ảnh chân dung: để trống cho tới khi có ảnh.
-		var photo := ColorRect.new()
-		photo.color = Color(0.45, 0.43, 0.38)
-		photo.custom_minimum_size = Vector2(46, 40)
-		photo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(photo)
+	# Dải màu ghi rõ loại mảnh giấy.
+	var tag := _card_label(str(clue.get("header", "")), 13, Color(0.98, 0.95, 0.86))
+	tag.name = "Kind"
+	var band := _flat(border, 2, border, 0)
+	band.set_content_margin_all(1)
+	tag.add_theme_stylebox_override("normal", band)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.clip_text = true
+	v.add_child(tag)
+	if kind == "person":
+		var full := _card_label(str(clue.get("name", id)), 17, C_INK)
+		full.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(full)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(row)
+		row.add_child(_portrait(_state.card_photo(id)))
+		var role := _wrapped(str(clue.get("area", "")), 14, C_INK.lightened(0.25), 3)
+		role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(role)
 	else:
-		v.add_child(_card_label(str(clue.get("area", "")), 15, C_INK.lightened(0.4)))
-	var d := _card_label(str(clue.get("description", "")), 15, C_INK.lightened(0.15))
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.max_lines_visible = 2
-	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	v.add_child(d)
+		var n := _card_label(str(clue.get("name", id)), 17, C_INK)
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # tên dài không làm thẻ phình ra
+		v.add_child(n)
+		if not str(clue.get("area", "")).is_empty():
+			v.add_child(_card_label(str(clue.get("area", "")), 15, C_INK.lightened(0.4)))
+		v.add_child(_wrapped(str(clue.get("description", "")), 15, C_INK.lightened(0.15), 2))
 	# Ghim đỏ ở giữa mép trên.
 	var pin := Panel.new()
 	pin.size = Vector2(22, 22)
@@ -617,10 +628,39 @@ func _make_card(id: String) -> Control:
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pin.add_theme_stylebox_override("panel", _flat(Color(0.85, 0.14, 0.12), 11, Color(0.3, 0.04, 0.04), 2))
 	holder.add_child(pin)
-	var x := _card_label("X", 20, C_STAMP)
-	x.position = Vector2(CARD_SIZE.x - 24, 6)
+	var x := _card_label("X", 18, C_STAMP)
+	x.position = Vector2(CARD_SIZE.x - 20, 0)
 	holder.add_child(x)
 	return holder
+
+
+## Khung ảnh chân dung; chưa có ảnh thì vẽ bóng người.
+func _portrait(path: String) -> Control:
+	var frame := PanelContainer.new()
+	frame.name = "Portrait"
+	frame.custom_minimum_size = Vector2(56, 68)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := _flat(Color(0.55, 0.53, 0.46), 2, Color(0.97, 0.95, 0.88), 3)
+	style.set_content_margin_all(3)
+	frame.add_theme_stylebox_override("panel", style)
+	if not path.is_empty() and ResourceLoader.exists(path):
+		var pic := TextureRect.new()
+		pic.texture = load(path) as Texture2D
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(pic)
+	else:
+		frame.add_child(ComputerIcon.new("person", Color(0.2, 0.18, 0.15)))
+	return frame
+
+
+func _wrapped(text: String, size: int, color: Color, lines: int) -> Label:
+	var l := _card_label(text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.max_lines_visible = lines
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return l
 
 
 func _card_label(text: String, size: int, color: Color) -> Label:
@@ -835,7 +875,8 @@ func _release_at(pos: Vector2) -> void:
 
 func _read(id: String) -> void:
 	var card := CaseProgress.card_info(id)
-	_say("%s: %s" % [card.get("name", id), card.get("description", "")], 6.0)
+	var note := str(card.get("description", ""))
+	_say("[%s] %s%s" % [card.get("header", ""), card.get("name", id), "" if note.is_empty() else ": " + note], 6.0)
 
 
 ## Thẻ trên cùng tại điểm pos (toạ độ bảng), bỏ qua thẻ đang kéo chỉ.

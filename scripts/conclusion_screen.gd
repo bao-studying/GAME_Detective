@@ -16,7 +16,9 @@ func open(first_id: String, second_id: String) -> void:
 	_text("ĐỐI CHIẾU", 28, C_STAMP)
 	for id in [first_id, second_id]:
 		var card := CaseProgress.card_info(id)
-		_text("%s: %s" % [card.get("name", "?"), card.get("description", "")], 19)
+		_text(str(card.get("header", "")), 16, C_STAMP)
+		var note := str(card.get("description", ""))
+		_text(str(card.get("name", "?")) if note.is_empty() else "%s: %s" % [card.get("name", "?"), note], 19)
 	_text("Hai ghi chú này có liên quan đến nhau không?", 24)
 	_button("Liên quan", _choose.bind(true))
 	_button("Không liên quan", _choose.bind(false))

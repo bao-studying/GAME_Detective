@@ -9,6 +9,8 @@ const MAX_EVIDENCE := 3
 ## Công an phản hồi đơn sau từng này giây (ngẫu nhiên mỗi lần gửi).
 const REPLY_MIN := 5.0
 const REPLY_MAX := 8.0
+## Thẻ ảnh nạn nhân: VICTIM_PREFIX + id vụ án.
+const VICTIM_PREFIX := "who_victim_"
 
 var found_clues: Array[String] = []
 var bag := Inventory.new()
@@ -105,24 +107,67 @@ func _pin_linked_cards() -> void:
 
 ## Thẻ trên bảng đã mở chưa (vật chứng, vật đối chiếu, lời khai, hồ sơ).
 func has_card(id: String) -> bool:
+	if id.begins_with(VICTIM_PREFIX):
+		return not victim_info(id.trim_prefix(VICTIM_PREFIX)).is_empty()   # hồ sơ nhận vụ đã có nạn nhân
 	if id.begins_with("who_"):
 		return id.trim_prefix("who_") in profiles
 	return id in found_clues or id in found_refs or id in testimonies
 
 
-## Nội dung một thẻ trên bảng: name, area, description, header.
+## Ba loại mảnh giấy trên bảng: "person" (ảnh nhân vật), "evidence" (vật chứng), "lead" (manh mối).
+static func card_kind(id: String) -> String:
+	if id.begins_with("who_"):
+		return "person"
+	if id.begins_with("ref_") or id.begins_with("testimony_"):
+		return "lead"
+	return "evidence"
+
+
+## Thông tin nạn nhân trong hồ sơ vụ án (rỗng nếu vụ không có).
+static func victim_info(case_id: String) -> Dictionary:
+	for c in CaseDatabase.all_cases():
+		if str(c.get("id", "")) == case_id:
+			var file: Dictionary = c.get("file", {})
+			return {} if str(file.get("victim", "")).is_empty() else file
+	return {}
+
+
+## Ảnh chân dung của thẻ nhân vật; "" nếu chưa có ảnh.
+func card_photo(id: String) -> String:
+	if id.begins_with(VICTIM_PREFIX):
+		return str(victim_info(id.trim_prefix(VICTIM_PREFIX)).get("victim_photo", ""))
+	var who := id.trim_prefix("who_")
+	var data := HeirData.get_data()
+	var photos: Dictionary = data.get("photos", {})
+	if who == "heir_real":
+		return str(photos.get(data.get("answer", ""), ""))
+	if who == "heir_fake":
+		return str(photos.get(heir.get("pick", ""), ""))
+	return str(InterrogationDatabase.get_witness(who).get("photo", ""))
+
+
+## Nội dung một thẻ trên bảng: name, area, description, header (ghi rõ loại).
 static func card_info(id: String) -> Dictionary:
+	if id.begins_with(VICTIM_PREFIX):
+		var file := victim_info(id.trim_prefix(VICTIM_PREFIX))
+		return {"header": "NHÂN VẬT · NẠN NHÂN", "name": file.get("victim", id), "area": "Nạn nhân", "description": ""}
 	if id.begins_with("who_"):
 		var w := InterrogationDatabase.get_witness(id.trim_prefix("who_"))
-		return {"header": "HỒ SƠ", "name": w.get("name", id), "area": w.get("role", ""), "description": w.get("profile", "")}
+		var tag := "NGHI PHẠM" if _is_suspect(str(w.get("case", "")), str(w.get("name", ""))) else "LIÊN QUAN"
+		return {"header": "NHÂN VẬT · " + tag, "name": w.get("name", id), "area": w.get("role", ""), "description": w.get("profile", "")}
 	if id.begins_with("testimony_"):
 		for w in InterrogationDatabase.all_witnesses():
 			var cards: Dictionary = w.get("testimonies", {})
 			if cards.has(id):
-				return {"header": "LỜI KHAI", "name": w.get("name", "?"), "area": "", "description": cards[id]}
+				return {"header": "MANH MỐI · LỜI KHAI", "name": w.get("name", "?"), "area": "", "description": cards[id]}
 	var clue := ClueDatabase.get_clue(id).duplicate()
-	clue["header"] = "ĐỐI CHIẾU" if id.begins_with("ref_") else "VẬT CHỨNG"
+	clue["header"] = "MANH MỐI · ĐỐI CHIẾU" if id.begins_with("ref_") else "VẬT CHỨNG"
 	return clue
+
+
+static func _is_suspect(case_id: String, person: String) -> bool:
+	var accusation: Dictionary = DeductionDatabase.get_case(case_id).get("accusation", {})
+	return (accusation.get("suspects", []) as Array).any(func(s: Dictionary) -> bool: return str(s.get("name", "")) == person)
 
 
 # --- Ghi chú: sổ tay và bảng liên kết cùng đọc một danh sách --------------------------------
@@ -141,6 +186,8 @@ static func case_card_ids(case_id: String) -> Array[String]:
 	var out: Array[String] = []
 	out.assign(clues)
 	out.append_array(refs)
+	if not victim_info(case_id).is_empty():
+		out.append(VICTIM_PREFIX + case_id)
 	for w in InterrogationDatabase.all_witnesses():
 		if str(w.get("case", "")) != case_id:
 			continue
@@ -159,10 +206,9 @@ func note_ids(case_id: String) -> Array[String]:
 static func card_label(id: String) -> String:
 	var info := card_info(id)
 	if id.begins_with("testimony_"):
-		return "Lời khai: %s…" % str(info.get("description", "")).left(28)
-	if id.begins_with("who_"):
-		return "Hồ sơ: %s" % info.get("name", id)
-	return str(info.get("name", id))
+		return "Manh mối: %s…" % str(info.get("description", "")).left(28)
+	var kinds := {"person": "Nhân vật", "evidence": "Vật chứng", "lead": "Manh mối"}
+	return "%s: %s" % [kinds[card_kind(id)], info.get("name", id)]
 
 
 ## Người có mặt trình giấy tờ: nhận thẻ hồ sơ. True nếu là thẻ mới.
