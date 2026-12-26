@@ -70,6 +70,19 @@ func _initialize() -> void:
 	board._release_at(to)
 	check(board._conclusion.visible, "thả lên thẻ kia thì mở đối chiếu")
 
+	# Cảm ứng: ngón nhấc lên khi màn đối chiếu đã hiện vẫn phải được xoá, không thì bảng kẹt ở chụm hai ngón.
+	board._conclusion._choose(false)
+	var touch := InputEventScreenTouch.new()
+	touch.index = 7
+	touch.position = board._catcher.get_global_rect().get_center()
+	touch.pressed = true
+	board._input(touch)
+	check(board._touches.has(7), "ghi nhận ngón chạm")
+	board._try_link(A, WRONG)
+	touch.pressed = false
+	board._input(touch)
+	check(board._touches.is_empty(), "nhấc ngón lúc đang đối chiếu vẫn xoá")
+
 	print("OK" if _fails == 0 else "%d lỗi" % _fails)
 	quit(1 if _fails else 0)
 

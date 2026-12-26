@@ -741,7 +741,10 @@ func _board_input(event: InputEvent) -> void:
 
 ## Chụm hai ngón: thu phóng quanh điểm giữa, kéo theo điểm giữa.
 func _input(event: InputEvent) -> void:
-	if not visible or _conclusion.visible:
+	# Ngón nhấc lên thì luôn phải xoá, kể cả khi màn đối chiếu vừa mở đè lên: nhấc ngón sau khi nối
+	# chỉ đến đây lúc màn đó đã hiện, bỏ qua thì ngón "kẹt" lại và lần chạm sau bị tính là chụm hai ngón.
+	var lifted := event is InputEventScreenTouch and not (event as InputEventScreenTouch).pressed
+	if not lifted and (not visible or _conclusion.visible):
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
