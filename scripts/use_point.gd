@@ -1,6 +1,6 @@
 class_name UsePoint
 extends Area3D
-## Điểm tương tác đơn giản: nhấn D khi đứng gần (nhóm "usable") hoặc chạm/click khi trong tầm với.
+## Điểm tương tác đơn giản: đứng gần (nhóm "usable") rồi bấm nút Dùng hoặc phím D.
 ## Phát tín hiệu `used` kèm `action` để main.gd quyết định làm gì (mở máy tính, về văn phòng...).
 
 signal used(action: StringName)
@@ -10,11 +10,8 @@ signal used(action: StringName)
 @export var reach: float = 2.6
 @export var size: Vector3 = Vector3(0.7, 0.6, 0.5)
 
-var _player: Node3D
-
-
 func _ready() -> void:
-	input_ray_pickable = true
+	input_ray_pickable = false
 	add_to_group("usable")
 	add_to_group("use_points")
 	var shape := CollisionShape3D.new()
@@ -38,11 +35,3 @@ func prompt() -> String:
 
 func use() -> void:
 	used.emit(action)
-
-
-func _input_event(_camera: Camera3D, event: InputEvent, _pos: Vector3, _normal: Vector3, _idx: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _player == null:
-			_player = get_tree().get_first_node_in_group("player") as Node3D
-		if can_use(_player):
-			use()

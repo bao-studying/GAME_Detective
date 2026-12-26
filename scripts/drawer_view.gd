@@ -1,6 +1,6 @@
 class_name DrawerView
 extends CanvasLayer
-## Cảnh mở ngăn kéo: camera cúi xuống, tay kéo ngăn ra, mỗi món có nhãn kính mờ; D / chạm để lấy.
+## Cảnh mở ngăn kéo: camera cúi xuống, tay kéo ngăn ra, mỗi món có nhãn kính mờ; nút lấy ở góc phải dưới (hoặc phím D).
 ## Người gọi chỉ cần `open()` và nghe `taken` / `closed`.
 
 signal taken(item_id: String)
@@ -22,6 +22,7 @@ var _ids: Array = []
 var _selected := 0
 var _cards: Dictionary = {}
 var _close: GlassButton
+var _take_button: GlassButton
 var _hand: Node3D
 var _progress := 0.0
 var _tween: Tween
@@ -34,6 +35,17 @@ func _ready() -> void:
 	_close.position = Vector2(24, 24)
 	_close.pressed.connect(close)
 	add_child(_close)
+	# Cùng chỗ với nút Nhặt của cụm điều khiển (HUD ẩn trong lúc mở ngăn kéo).
+	_take_button = GlassButton.new("pick", 96, "Lấy (D)")
+	_take_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_take_button.offset_left = -120
+	_take_button.offset_right = -24
+	_take_button.offset_top = -120
+	_take_button.offset_bottom = -24
+	_take_button.pressed.connect(func() -> void:
+		if _progress > 0.85 and not _ids.is_empty():
+			_take(_ids[_selected]))
+	add_child(_take_button)
 
 
 ## `ids`: các món còn trong ngăn kéo.
@@ -136,15 +148,17 @@ func _rebuild_cards() -> void:
 		card.queue_free()
 	_cards.clear()
 	_drawer.highlight(_ids[_selected] if not _ids.is_empty() else "")
+	_take_button.visible = not _ids.is_empty()
+	_take_button.set_state(true, true)
 	var touch := DisplayServer.is_touchscreen_available()
 	for i in _ids.size():
 		var id: String = _ids[i]
 		var chosen := i == _selected
-		var sub := "Chạm để lấy" if touch else ("Nhấn D để lấy" if chosen else "←/→ để chọn")
-		_cards[id] = _card(LABELS[id][0], sub, LABELS[id][1], chosen, _take.bind(id))
+		var sub := "Bấm nút Lấy" if touch else ("Nhấn D để lấy" if chosen else "←/→ để chọn")
+		_cards[id] = _card(LABELS[id][0], sub, LABELS[id][1], chosen)
 
 
-func _card(title: String, subtitle: String, icon_name: String, chosen: bool, on_press: Callable) -> Control:
+func _card(title: String, subtitle: String, icon_name: String, chosen: bool) -> Control:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	card.visible = false
@@ -170,12 +184,6 @@ func _card(title: String, subtitle: String, icon_name: String, chosen: bool, on_
 		label.add_theme_font_size_override("font_size", part[1])
 		label.add_theme_color_override("font_color", part[2])
 		text.add_child(label)
-	var hit := Button.new()
-	hit.focus_mode = Control.FOCUS_NONE
-	for k in ["normal", "hover", "pressed", "focus"]:
-		hit.add_theme_stylebox_override(k, StyleBoxEmpty.new())
-	hit.pressed.connect(on_press)
-	card.add_child(hit)
 	add_child(card)
 	return card
 

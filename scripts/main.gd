@@ -205,7 +205,6 @@ func _wire_location() -> void:
 		var item := node as Interactable
 		if not item.interacted.is_connected(_on_interacted):
 			item.interacted.connect(_on_interacted)
-			item.too_far.connect(_on_too_far)
 	for node in get_tree().get_nodes_in_group("light_reveal"):
 		var lr := node as LightReveal
 		if not lr.revealed.is_connected(_on_revealed):
@@ -546,7 +545,6 @@ func _throw() -> void:
 		var thrown := ThrownItem.new(entry)
 		add_child(thrown)
 		thrown.interacted.connect(_on_interacted)
-		thrown.too_far.connect(_on_too_far)
 		if entry["kind"] == "tool":
 			progress.bag.reserved += 1
 		if held_id == "tool_flashlight":
@@ -798,9 +796,3 @@ func _on_dialogue_ended() -> void:
 ## Đang hội thoại, hoặc vừa đóng: cú chạm đóng hội thoại không được mở lại ngay.
 func _in_dialogue() -> bool:
 	return (menu != null and menu.visible) or notebook.visible or cases_screen.visible or inventory_screen.visible or drawer_view.active or board_screen.visible or accusation_screen.visible or interrogation_screen.visible or grid_screen.visible or story_screen.visible or _traveling or Dialogic.current_timeline != null or Time.get_ticks_msec() - _dialogue_ended_at < DIALOGUE_REOPEN_DELAY_MS
-
-
-func _on_too_far(_item: Interactable) -> void:
-	if _in_dialogue():
-		return
-	hud.show_message("Lại gần hơn để khám xét.")

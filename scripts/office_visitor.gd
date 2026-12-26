@@ -1,6 +1,6 @@
 class_name OfficeVisitor
 extends UsePoint
-## Người đến văn phòng theo giấy triệu tập (mô hình tạm: viên nang), nhấn D hoặc chạm để hỏi cung.
+## Người đến văn phòng theo giấy triệu tập (mô hình tạm: viên nang), bấm nút Dùng (D) để hỏi cung.
 
 const ACTION_PREFIX := "interrogate:"
 

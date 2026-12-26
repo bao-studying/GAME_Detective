@@ -258,7 +258,7 @@ func _show_guide() -> void:
 	_label("Máy tính / bàn phím")
 	_text("Mũi tên: di chuyển.  Q E: xoay.  W S: nhìn lên xuống.  F: nhặt đồ, ghi chép vật chứng.  D: tương tác (máy tính, bảng liên kết, công tắc).  R: đèn pin.  V: đổi góc nhìn.  J: sổ manh mối.  B: túi đồ.")
 	_label("Điện thoại (màn hình nằm ngang)")
-	_text("Chạm nửa trái màn hình: joystick di chuyển. Kéo ngón tay ở nửa phải: xoay camera. Chạm vào vật để khám xét, bấm nút Túi, Đèn pin ở góc phải. Sổ tay nằm trong ngăn kéo bàn ở văn phòng.")
+	_text("Chạm nửa trái màn hình: joystick di chuyển. Kéo ngón tay ở nửa phải: xoay camera. Đứng gần đồ vật rồi bấm nút Nhặt / Dùng ở góc phải dưới; nút Túi ở góc phải trên. Sổ tay nằm trong ngăn kéo bàn ở văn phòng.")
 	var back := _panel_button("Quay lại", true)
 	back.pressed.connect(_close_panel)
 	_panel_box.add_child(back)

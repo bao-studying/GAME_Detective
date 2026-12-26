@@ -1,6 +1,6 @@
 class_name LightSwitch
 extends Area3D
-## Công tắc đèn gắn tường: chạm (mobile) hoặc click (PC) khi nhân vật đứng đủ gần để bật/tắt đèn của một phòng.
+## Công tắc đèn gắn tường: đứng đủ gần rồi bấm nút Dùng (phím D) để bật/tắt đèn của một phòng.
 ## Không thuộc nhóm "interactable" nên không đi qua luồng khám xét/manh mối của main.gd.
 ## HouseDecor nghe tín hiệu `toggled` để đổi đèn của phòng tương ứng.
 
@@ -15,7 +15,7 @@ var _dot_mat: StandardMaterial3D
 
 
 func _ready() -> void:
-	input_ray_pickable = true
+	input_ray_pickable = false
 	add_to_group("usable")
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -42,24 +42,6 @@ func _ready() -> void:
 	dot.material_override = _dot_mat
 	add_child(dot)
 	_apply_visual()
-
-
-func _input_event(_camera: Camera3D, event: InputEvent, _pos: Vector3, _normal: Vector3, _idx: int) -> void:
-	if not (event is InputEventMouseButton):
-		return
-	var mb := event as InputEventMouseButton
-	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
-		return
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null:
-		return
-	var offset := player.global_position - global_position
-	offset.y = 0.0
-	if offset.length() > reach:
-		return
-	is_on = not is_on
-	_apply_visual()
-	toggled.emit(room, is_on)
 
 
 ## Giao diện chung cho nhóm "usable" (phím D).
