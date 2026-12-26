@@ -12,30 +12,35 @@ signal mail_requested
 ## Xem lại trang truyện nhân vật.
 signal stories_requested
 
-const FONT := preload("res://art/fonts/XanhMono-Regular.ttf")
-const C_BG := Color(0.04, 0.07, 0.10)
-const C_PANEL := Color(0.07, 0.11, 0.15)
-const C_CARD := Color(0.10, 0.16, 0.21)
-const C_CARD_SEL := Color(0.20, 0.17, 0.08)
-const C_AMBER := Color(1.0, 0.78, 0.28)
-const C_TEXT := Color(0.86, 0.90, 0.88)
-const C_DIM := Color(0.55, 0.64, 0.66)
+const C_AMBER := ComputerUI.C_GOLD
+const C_TEXT := ComputerUI.C_TEXT
+const C_DIM := ComputerUI.C_DIM
+const C_CARD := ComputerUI.C_CARD
+const C_CARD_SEL := Color(0.20, 0.18, 0.11)
+## Khe hồ sơ chưa mở, chỉ để danh sách giống tủ hồ sơ của phòng.
+const PLACEHOLDERS := ["HS-002 - CHƯA TIẾP NHẬN", "HS-003 - LƯU TRỮ"]
 
 var _cases: Array = []
 var _state: CaseProgress
 var _selected := -1
+## Vùng bên phải đang hiện gì: "" (hồ sơ vụ án / lời nhắc), "evidence", "summons".
+var _view := ""
 var _list: VBoxContainer
 var _buttons: Array[Button] = []
+var _empty: Control
 var _detail_box: VBoxContainer
-var _empty_label: Label
 var _title: Label
 var _meta: Label
 var _file_scroll: ScrollContainer
 var _file_box: VBoxContainer
+var _records: VBoxContainer
+var _records_title: Label
+var _records_box: VBoxContainer
 var _mail: Button
+var _evidence_btn: Button
+var _summons_btn: Button
 var _progress: Label
 var _go: Button
-var _theme: Theme
 var _start_menu: PanelContainer
 var _start_btn: Button
 var _clock: Label
@@ -52,8 +57,9 @@ func open(state: CaseProgress) -> void:
 	_state = state
 	_cases = CaseDatabase.all_cases()
 	_selected = -1
-	_refresh_list()
-	_show_detail()
+	_view = ""
+	refresh()
+	_start_btn.button_pressed = false
 	_start_menu.visible = false
 	_update_clock()
 	visible = true
@@ -61,6 +67,7 @@ func open(state: CaseProgress) -> void:
 
 ## Vẽ lại (sau khi sang ngày mới hoặc có mail).
 func refresh() -> void:
+	_refresh_list()
 	_show_detail()
 
 
@@ -73,11 +80,18 @@ func close(notify := true) -> void:
 		closed.emit()
 
 
+## Mở menu Hệ thống (dùng khi bấm MENU từ hộp thư).
+func open_start_menu() -> void:
+	_start_btn.button_pressed = true
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if _start_menu.visible:
-			_start_menu.visible = false
+			_start_btn.button_pressed = false
+		elif not _view.is_empty():
+			_set_view("")
 		else:
 			close()
 
@@ -98,106 +112,79 @@ func _update_clock() -> void:
 # --- Dựng giao diện -----------------------------------------------------------------
 
 func _build_ui() -> void:
-	_theme = Theme.new()
-	_theme.default_font = FONT
-	_theme.default_font_size = 24
-
+	var theme := Theme.new()
+	theme.default_font = ComputerUI.MONO
+	theme.default_font_size = 20
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.theme = _theme
+	root.theme = theme
 	add_child(root)
 
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0, 0, 0, 0.72)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(dim)
+	var col := ComputerUI.build_monitor(root)
+	ComputerUI.build_header(col, "HỆ THỐNG QUẢN LÝ ÁN - PHÒNG CẢNH SÁT ĐIỀU TRA").pressed.connect(close)
 
-	# Vỏ máy góc cạnh: thân nhựa, khung kính tối, màn hình hơi lõm, cằm máy có đèn nguồn và khe tản nhiệt.
-	var casing := PanelContainer.new()
-	casing.set_anchors_preset(Control.PRESET_FULL_RECT)
-	casing.offset_left = CASE_X
-	casing.offset_right = -CASE_X
-	casing.offset_top = CASE_Y
-	casing.offset_bottom = -CASE_Y
-	casing.add_theme_stylebox_override("panel", _angular(C_CASE, C_CASE_EDGE, 3, 20))
-	root.add_child(casing)
-	var case_col := VBoxContainer.new()
-	case_col.add_theme_constant_override("separation", 8)
-	casing.add_child(case_col)
-	var bezel := PanelContainer.new()
-	bezel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bezel.add_theme_stylebox_override("panel", _angular(Color(0.025, 0.027, 0.03), Color(0.0, 0.0, 0.0), 6, 8))
-	case_col.add_child(bezel)
-	var screen := PanelContainer.new()
-	screen.add_theme_stylebox_override("panel", _angular(C_BG, Color(0.12, 0.26, 0.28), 2, 14))
-	bezel.add_child(screen)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	screen.add_child(col)
-	_build_chin(case_col)
+	# Thẻ "DANH SÁCH VỤ ÁN" kèm đường kẻ ngang.
+	var tabs := VBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 0)
+	col.add_child(tabs)
+	var tab := ComputerUI.label("DANH SÁCH VỤ ÁN", 16, ComputerUI.C_INK)
+	var tab_style := ComputerUI.box(ComputerUI.C_TAN, Color(0, 0, 0, 0), 0, 0, 3)
+	tab_style.corner_radius_top_left = 8
+	tab_style.corner_radius_top_right = 8
+	tab_style.content_margin_left = 16
+	tab_style.content_margin_right = 16
+	tab.add_theme_stylebox_override("normal", tab_style)
+	tab.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tabs.add_child(tab)
+	var rule := ColorRect.new()
+	rule.color = Color(ComputerUI.C_TAN, 0.7)
+	rule.custom_minimum_size = Vector2(0, 2)
+	tabs.add_child(rule)
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 16)
+	body.add_theme_constant_override("separation", 14)
 	col.add_child(body)
-	_build_taskbar(col, root)
-	_add_scanlines(screen)
-	# Dấu X ở góc trên phải màn hình (thay cho thanh tiêu đề).
-	var close_btn := _flat_button("X", false)
-	close_btn.custom_minimum_size = Vector2(52, 52)
-	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	close_btn.pressed.connect(close)
-	screen.add_child(close_btn)
 
 	# Trái: danh sách vụ án.
-	var left := PanelContainer.new()
-	left.custom_minimum_size = Vector2(360, 0)
-	left.add_theme_stylebox_override("panel", _box(C_PANEL, 14))
-	body.add_child(left)
 	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(310, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left.add_child(scroll)
+	body.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 10)
+	_list.add_theme_constant_override("separation", 8)
 	scroll.add_child(_list)
 
-	# Phải: hồ sơ vụ án.
+	# Phải: bàn làm việc trên màn hình (nền kẻ ô).
 	var right := PanelContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_theme_stylebox_override("panel", _box(C_PANEL, 14))
+	right.clip_contents = true
+	right.add_theme_stylebox_override("panel", ComputerUI.box(ComputerUI.C_PANEL, ComputerUI.C_LINE, 1, 3, 0))
 	body.add_child(right)
+	var grid_bg := Control.new()
+	grid_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid_bg.draw.connect(func() -> void:
+		for x in range(24, int(grid_bg.size.x), 24):
+			grid_bg.draw_line(Vector2(x, 0), Vector2(x, grid_bg.size.y), Color(1, 1, 1, 0.035), 1.0)
+		for y in range(24, int(grid_bg.size.y), 24):
+			grid_bg.draw_line(Vector2(0, y), Vector2(grid_bg.size.x, y), Color(1, 1, 1, 0.035), 1.0))
+	right.add_child(grid_bg)
 	var rm := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		rm.add_theme_constant_override("margin_" + side, 14)
 	right.add_child(rm)
 
-	_empty_label = Label.new()
-	_empty_label.text = "Chọn một vụ án ở danh sách bên trái để xem hồ sơ."
-	_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_empty_label.add_theme_color_override("font_color", C_DIM)
-	rm.add_child(_empty_label)
+	_empty = _build_empty()
+	rm.add_child(_empty)
 
 	_detail_box = VBoxContainer.new()
-	_detail_box.add_theme_constant_override("separation", 8)
+	_detail_box.add_theme_constant_override("separation", 6)
 	rm.add_child(_detail_box)
-	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 28)
-	_title.add_theme_color_override("font_color", C_AMBER)
-	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	# Chừa chỗ cho dấu X ở góc.
-	var title_wrap := MarginContainer.new()
-	title_wrap.add_theme_constant_override("margin_right", 44)
-	_detail_box.add_child(title_wrap)
-	title_wrap.add_child(_title)
-	_meta = Label.new()
-	_meta.add_theme_color_override("font_color", C_DIM)
-	_meta.add_theme_font_size_override("font_size", 20)
+	_title = ComputerUI.label("", 24, C_AMBER, true)
+	_detail_box.add_child(_title)
+	_meta = ComputerUI.label("", 17, C_DIM)
 	_detail_box.add_child(_meta)
 	_detail_box.add_child(HSeparator.new())
 	_file_scroll = ScrollContainer.new()
@@ -208,49 +195,206 @@ func _build_ui() -> void:
 	_file_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_file_box.add_theme_constant_override("separation", 12)
 	_file_scroll.add_child(_file_box)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 12)
+	_detail_box.add_child(foot)
+	_progress = ComputerUI.label("", 15, C_TEXT)
+	_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_progress.clip_text = true
+	_progress.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	foot.add_child(_progress)
+	_go = ComputerUI.button("Đi đến hiện trường  >", true, "", 20)
+	_go.custom_minimum_size = Vector2(270, 44)
+	_go.pressed.connect(_on_go_pressed)
+	foot.add_child(_go)
+
+	_records = VBoxContainer.new()
+	_records.add_theme_constant_override("separation", 8)
+	rm.add_child(_records)
+	var head := HBoxContainer.new()
+	_records.add_child(head)
+	_records_title = ComputerUI.label("", 22, C_AMBER)
+	_records_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_records_title)
+	var back := ComputerUI.button("‹ Quay lại", false, "", 16)
+	back.pressed.connect(_set_view.bind(""))
+	head.add_child(back)
+	var records_scroll := ScrollContainer.new()
+	records_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	records_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_records.add_child(records_scroll)
+	_records_box = VBoxContainer.new()
+	_records_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_records_box.add_theme_constant_override("separation", 8)
+	records_scroll.add_child(_records_box)
+
+	_build_taskbar(col, root)
+
+
+## Lời nhắc khi chưa chọn hồ sơ: huy hiệu chìm, xấp giấy tờ và khung chữ ở giữa.
+func _build_empty() -> Control:
+	var area := Control.new()
+	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var emblem := ComputerIcon.new("emblem", Color(0.6, 0.75, 0.85, 0.12))
+	_place(area, emblem, Vector2(0.5, 0.5), Rect2(-130, -150, 260, 300))
+	var photo := PanelContainer.new()
+	photo.add_theme_stylebox_override("panel", ComputerUI.box(Color(0.83, 0.77, 0.62), Color(0.5, 0.42, 0.28), 2, 2, 10))
+	var photo_row := HBoxContainer.new()
+	photo_row.add_theme_constant_override("separation", 8)
+	photo.add_child(photo_row)
+	for kind in ["person", "file"]:
+		var i := ComputerIcon.new(kind, Color(0.3, 0.24, 0.16))
+		i.custom_minimum_size = Vector2(56, 64)
+		photo_row.add_child(i)
+	photo.rotation = -0.06
+	_place(area, photo, Vector2(0, 0), Rect2(22, 26, 140, 90))
+	for n in 2:
+		var clip := ComputerIcon.new("clipboard", Color(ComputerUI.C_DIM, 0.45))
+		_place(area, clip, Vector2(1, 1), Rect2(-190 + n * 92, -118, 76, 100))
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", ComputerUI.box(Color(ComputerUI.C_SCREEN, 0.9), ComputerUI.C_TAN, 2, 2, 16))
+	var inner := VBoxContainer.new()
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	frame.add_child(inner)
+	var lens := ComputerIcon.new("search", C_AMBER)
+	lens.custom_minimum_size = Vector2(34, 34)
+	lens.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	inner.add_child(lens)
+	var text := ComputerUI.label("CHỌN MỘT VỤ ÁN Ở DANH SÁCH BÊN TRÁI\nĐỂ XEM HỒ SƠ", 21)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	inner.add_child(text)
+	_place(area, frame, Vector2(0.5, 0.5), Rect2(-240, -62, 480, 124))
+	return area
+
+
+## Đặt một món trang trí theo điểm neo, `r` là vị trí và cỡ tính từ điểm neo đó.
+func _place(parent: Control, child: Control, anchor: Vector2, r: Rect2) -> void:
+	child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	child.anchor_left = anchor.x
+	child.anchor_right = anchor.x
+	child.anchor_top = anchor.y
+	child.anchor_bottom = anchor.y
+	child.offset_left = r.position.x
+	child.offset_top = r.position.y
+	child.offset_right = r.end.x
+	child.offset_bottom = r.end.y
+	parent.add_child(child)
 
 
 func _refresh_list() -> void:
-	for b in _buttons:
-		b.queue_free()
+	for child in _list.get_children():
+		_list.remove_child(child)
+		child.queue_free()
 	_buttons.clear()
 	for i in _cases.size():
-		var c: Dictionary = _cases[i]
-		var b := Button.new()
-		b.toggle_mode = true
+		_buttons.append(_case_card(i))
+	for text in PLACEHOLDERS:
+		var b := ComputerUI.button(text, false, "", 17)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(0, 96)
-		b.text = "%s  ·  %s\n%s" % [c.get("code", "?"), str(c.get("status", "")).to_upper(), c.get("title", "")]
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_stylebox_override("normal", _box(C_CARD, 10, Color(0.2, 0.3, 0.36), 2))
-		b.add_theme_stylebox_override("hover", _box(C_CARD.lightened(0.1), 10, C_AMBER, 2))
-		b.add_theme_stylebox_override("pressed", _box(C_CARD_SEL, 10, C_AMBER, 3))
-		b.add_theme_stylebox_override("hover_pressed", _box(C_CARD_SEL, 10, C_AMBER, 3))
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.add_theme_color_override("font_color", C_TEXT)
-		b.add_theme_color_override("font_pressed_color", C_AMBER)
-		b.add_theme_color_override("font_hover_color", C_AMBER)
-		b.add_theme_color_override("font_hover_pressed_color", C_AMBER)
-		b.pressed.connect(_select.bind(i))
+		b.custom_minimum_size = Vector2(0, 40)
+		b.disabled = true
 		_list.add_child(b)
-		_buttons.append(b)
+
+
+## Thẻ vụ án: mã, dấu trạng thái, tên, nạn nhân, địa điểm, tiến độ.
+func _case_card(i: int) -> Button:
+	var c: Dictionary = _cases[i]
+	var cid := str(c.get("id", ""))
+	var solved := cid in _state.solved_cases
+	var b := Button.new()
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 176)
+	var normal := ComputerUI.box(C_CARD, ComputerUI.C_TAN, 2)
+	var picked := ComputerUI.box(C_CARD_SEL, C_AMBER, 3)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", ComputerUI.box(C_CARD.lightened(0.08), C_AMBER, 2))
+	b.add_theme_stylebox_override("pressed", picked)
+	b.add_theme_stylebox_override("hover_pressed", picked)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.set_pressed_no_signal(i == _selected)
+	b.pressed.connect(_select.bind(i))
+	_list.add_child(b)
+
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 10
+	v.offset_right = -10
+	v.offset_top = 8
+	v.offset_bottom = -8
+	v.add_theme_constant_override("separation", 2)
+	b.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var code := ComputerUI.label("%s · %s" % [c.get("code", "?"), str(c.get("status", "")).to_upper()], 15, C_DIM)
+	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(code)
+	var stamp := ComputerUI.label("ĐÃ KẾT LUẬN" if solved else "ĐANG ĐIỀU TRA", 12, ComputerUI.C_RED)
+	stamp.add_theme_stylebox_override("normal", ComputerUI.box(Color(0, 0, 0, 0), ComputerUI.C_RED, 2, 3, 3))
+	top.add_child(stamp)
+	v.add_child(ComputerUI.label(str(c.get("title", "")), 19, ComputerUI.C_TEXT, true))
+	var victim := str((c.get("file", {}) as Dictionary).get("victim", ""))
+	for line in ["Nạn nhân: %s" % (victim if not victim.is_empty() else "chưa rõ"), "Địa điểm: %s" % c.get("location", "")]:
+		var l := ComputerUI.label(line, 14, C_DIM)
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(l)
+
+	# Giai đoạn: 1 chưa khám nghiệm (đỏ), 2 đang thu thập / chờ kết luận (vàng), 3 đã kết luận (xanh).
+	var stage := "Chưa khám nghiệm"
+	var dot := ComputerUI.C_RED
+	if solved:
+		stage = "Đã kết luận"
+		dot = ComputerUI.C_GREEN
+	elif _state.ready_to_conclude(cid):
+		stage = "Chờ kết luận"
+		dot = C_AMBER
+	elif _state.has_visited(cid):
+		stage = "Thu thập manh mối"
+		dot = C_AMBER
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 5)
+	v.add_child(bottom)
+	var st := ComputerUI.label(stage, 14)
+	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(st)
+	for n in 3:
+		var tone: Color = [ComputerUI.C_GREEN, C_AMBER, ComputerUI.C_RED][n]
+		var led := PanelContainer.new()
+		led.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		led.add_theme_stylebox_override("panel", ComputerUI.box(tone if tone == dot else Color(tone, 0.2), Color(0, 0, 0, 0), 0, 6, 0))
+		led.custom_minimum_size = Vector2(10, 10)
+		led.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bottom.add_child(led)
+	return b
 
 
 func _select(i: int) -> void:
 	_selected = i
+	_view = ""
 	for j in _buttons.size():
 		_buttons[j].set_pressed_no_signal(j == i)
 	_show_detail()
 
 
+func _set_view(view: String) -> void:
+	_view = view
+	_show_detail()
+
+
 func _show_detail() -> void:
 	var has := _selected >= 0 and _selected < _cases.size()
-	_detail_box.visible = has
-	_empty_label.visible = not has
-	_go.visible = has
-	_progress.text = ""
-	var unread := _state.unread_replies()
-	_mail.text = "Mail công an (%d mới)" % unread if unread > 0 else "Mail công an"
+	_records.visible = not _view.is_empty()
+	_detail_box.visible = has and _view.is_empty()
+	_empty.visible = not has and _view.is_empty()
+	ComputerUI.set_badge(_mail, _state.unread_replies())
+	_evidence_btn.set_pressed_no_signal(_view == "evidence")
+	_summons_btn.set_pressed_no_signal(_view == "summons")
+	if not _view.is_empty():
+		_build_records()
+		return
 	if not has:
 		return
 	var c: Dictionary = _cases[_selected]
@@ -285,6 +429,45 @@ func _show_detail() -> void:
 	_progress.text = lines
 	_progress.tooltip_text = lines
 	_go.disabled = str(c.get("scene", "")).is_empty()
+
+
+## Vật chứng đã ghi vào sổ, hoặc hồ sơ các thư triệu tập đã gửi.
+func _build_records() -> void:
+	for child in _records_box.get_children():
+		_records_box.remove_child(child)
+		child.queue_free()
+	if _view == "evidence":
+		_records_title.text = "VẬT CHỨNG ĐÃ GHI NHẬN"
+		for id in _state.found_clues:
+			var info := CaseProgress.card_info(id)
+			_record(str(info.get("name", id)), str(info.get("area", "")), str(info.get("description", "")))
+		if _state.found_clues.is_empty():
+			_records_box.add_child(ComputerUI.label("Chưa có vật chứng nào. Hãy đến hiện trường khám xét.", 17, C_DIM, true))
+	else:
+		_records_title.text = "HỒ SƠ TRIỆU TẬP"
+		for id in _state.petitions:
+			var p: Dictionary = _state.petitions[id]
+			var status := "Chờ duyệt"
+			if p["status"] != "waiting":
+				if not p["read"]:
+					status = "Có phản hồi mới, xem trong Mail công an"
+				else:
+					status = "Đã duyệt" if p["status"] == "approved" else "Từ chối"
+			var w := InterrogationDatabase.get_witness(str(id))
+			var role := str(w.get("role", "")) if p["read"] and p["status"] == "approved" else ""
+			_record(str(p.get("name", id)), role, status)
+		if _state.petitions.is_empty():
+			_records_box.add_child(ComputerUI.label("Chưa gửi thư triệu tập nào.", 17, C_DIM, true))
+
+
+func _record(title: String, tag: String, text: String) -> void:
+	var cell := PanelContainer.new()
+	cell.add_theme_stylebox_override("panel", ComputerUI.box(C_CARD, ComputerUI.C_LINE, 1, 3, 10))
+	_records_box.add_child(cell)
+	var v := VBoxContainer.new()
+	cell.add_child(v)
+	v.add_child(ComputerUI.label(title if tag.is_empty() else "%s  ·  %s" % [title, tag], 18, C_AMBER, true))
+	v.add_child(ComputerUI.label(text, 16, C_TEXT, true))
 
 
 ## Hồ sơ vụ án: phần điền sẵn (nạn nhân, giờ phát hiện, địa chỉ, ảnh, câu chuyện ban đầu) và sáu ô câu hỏi.
@@ -340,7 +523,7 @@ func _field_cell(label: String, texts: Array, is_main := false) -> PanelContaine
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cell.custom_minimum_size = Vector2(0, 78)
-	cell.add_theme_stylebox_override("panel", _box(C_CARD_SEL if has else C_CARD, 10, C_AMBER if has else Color(0.2, 0.3, 0.36), 2 if has else 1))
+	cell.add_theme_stylebox_override("panel", _cell_box(C_CARD_SEL if has else C_CARD, 10, C_AMBER if has else Color(0.2, 0.3, 0.36), 2 if has else 1))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	cell.add_child(v)
@@ -365,7 +548,7 @@ func _field_cell(label: String, texts: Array, is_main := false) -> PanelContaine
 func _victim_photo(path: String) -> Control:
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = Vector2(110, 140)
-	frame.add_theme_stylebox_override("panel", _box(Color(0.93, 0.88, 0.73), 6, Color(0.5, 0.4, 0.25), 3))
+	frame.add_theme_stylebox_override("panel", _cell_box(Color(0.93, 0.88, 0.73), 6, Color(0.5, 0.4, 0.25), 3))
 	var tex: Texture2D = null
 	if not path.is_empty() and ResourceLoader.exists(path):
 		tex = load(path) as Texture2D
@@ -392,201 +575,79 @@ func _on_go_pressed() -> void:
 	travel_requested.emit(_cases[_selected])
 
 
-func _button(text: String, primary: bool) -> Button:
-	var b := Button.new()
-	b.text = text
-	var base := C_AMBER if primary else C_CARD
-	var fg := Color(0.1, 0.07, 0.02) if primary else C_TEXT
-	b.add_theme_stylebox_override("normal", _box(base, 12, C_AMBER, 2))
-	b.add_theme_stylebox_override("hover", _box(base.lightened(0.15), 12, C_AMBER, 2))
-	b.add_theme_stylebox_override("pressed", _box(base.darkened(0.15), 12, C_AMBER, 2))
-	b.add_theme_stylebox_override("disabled", _box(Color(0.2, 0.2, 0.2), 12))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(k, fg)
-	b.add_theme_font_size_override("font_size", 28 if primary else 24)
-	return b
+func _cell_box(color: Color, _radius: int, border := Color(0, 0, 0, 0), border_w := 0) -> StyleBoxFlat:
+	return ComputerUI.box(color, border, border_w, 3, 12)
 
 
-func _box(color: Color, radius: int, border := Color(0, 0, 0, 0), border_w := 0) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = color
-	s.set_corner_radius_all(mini(radius, 3))
-	s.border_color = border
-	s.set_border_width_all(border_w)
-	s.content_margin_left = 16
-	s.content_margin_right = 16
-	s.content_margin_top = 10
-	s.content_margin_bottom = 10
-	return s
-
-
-# --- Vỏ máy, thanh tác vụ kiểu máy tính để bàn: nút Menu (logo cửa sổ), menu Tắt máy, đồng hồ -------------
-
-const CASE_X := 36
-const CASE_Y := 6
-const C_CASE := Color(0.21, 0.20, 0.18)
-const C_CASE_EDGE := Color(0.46, 0.43, 0.36)
-
-## Khung góc cạnh (không bo góc) với viền một màu và lề trong đều.
-func _angular(bg: Color, border: Color, border_w: int, margin: int) -> StyleBoxFlat:
-	var st := StyleBoxFlat.new()
-	st.bg_color = bg
-	st.border_color = border
-	st.set_border_width_all(border_w)
-	st.set_corner_radius_all(0)
-	st.set_content_margin_all(margin)
-	return st
-
-
-## Nút phẳng góc cạnh dùng trong màn hình máy tính.
-func _flat_button(text: String, primary: bool) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	var base := C_AMBER if primary else Color(0.12, 0.19, 0.23)
-	var fg := Color(0.1, 0.07, 0.02) if primary else C_TEXT
-	b.add_theme_stylebox_override("normal", _angular(base, C_AMBER, 2, 8))
-	b.add_theme_stylebox_override("hover", _angular(base.lightened(0.15), C_AMBER, 2, 8))
-	b.add_theme_stylebox_override("pressed", _angular(base.darkened(0.2), C_AMBER, 2, 8))
-	b.add_theme_stylebox_override("hover_pressed", _angular(base.darkened(0.2), C_AMBER, 2, 8))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(k, fg)
-	b.add_theme_font_size_override("font_size", 22)
-	return b
-
-
-## Cằm máy: tên máy bên trái, khe tản nhiệt và đèn nguồn xanh bên phải.
-func _build_chin(case_col: VBoxContainer) -> void:
-	var chin := HBoxContainer.new()
-	chin.custom_minimum_size = Vector2(0, 26)
-	chin.add_theme_constant_override("separation", 6)
-	case_col.add_child(chin)
-	var name_label := Label.new()
-	name_label.text = "RONK-86  ·  MÁY TÍNH VĂN PHÒNG"
-	name_label.add_theme_font_size_override("font_size", 15)
-	name_label.add_theme_color_override("font_color", Color(0.62, 0.58, 0.48))
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chin.add_child(name_label)
-	for i in 6:
-		var slit := ColorRect.new()
-		slit.color = Color(0.09, 0.085, 0.075)
-		slit.custom_minimum_size = Vector2(4, 16)
-		slit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		chin.add_child(slit)
-	var led := ColorRect.new()
-	led.color = Color(0.35, 0.95, 0.5)
-	led.custom_minimum_size = Vector2(12, 12)
-	led.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	chin.add_child(led)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(8, 0)
-	chin.add_child(gap)
-
-
-## Vạch quét mờ phủ lên màn hình cho giống màn hình CRT (không chặn chuột).
-func _add_scanlines(screen: PanelContainer) -> void:
-	var overlay := ColorRect.new()
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sh := Shader.new()
-	sh.code = "shader_type canvas_item;\nvoid fragment() { float l = mod(FRAGCOORD.y, 3.0) < 1.0 ? 0.11 : 0.0; COLOR = vec4(0.0, 0.0, 0.0, l); }"
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	overlay.material = mat
-	screen.add_child(overlay)
-
-
-## Logo bốn ô vuông (giống ký hiệu cửa sổ) vẽ thành ảnh để làm icon của nút.
-func _logo_icon() -> Texture2D:
-	var img := Image.create(22, 22, false, Image.FORMAT_RGBA8)
-	var cols := [Color(1.0, 0.62, 0.2), Color(1.0, 0.82, 0.38), Color(0.9, 0.45, 0.2), Color(1.0, 0.72, 0.28)]
-	for i in 4:
-		var ox := 1 + (i % 2) * 11
-		var oy := 1 + (i / 2) * 11
-		for x in 9:
-			for y in 9:
-				img.set_pixel(ox + x, oy + y, cols[i])
-	return ImageTexture.create_from_image(img)
-
+# --- Thanh tác vụ: Menu, Mail, Câu chuyện bên trái; Vật chứng, Hồ sơ triệu tập, đồng hồ bên phải -----------
 
 func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 	var bar := PanelContainer.new()
-	bar.custom_minimum_size = Vector2(0, 50)
-	var bar_style := _angular(Color(0.03, 0.05, 0.07), Color(C_AMBER, 0.45), 2, 5)
-	bar.add_theme_stylebox_override("panel", bar_style)
+	bar.add_theme_stylebox_override("panel", ComputerUI.box(Color(0.03, 0.06, 0.09), Color(ComputerUI.C_TAN, 0.6), 2, 3, 5))
 	col.add_child(bar)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 10)
 	bar.add_child(row)
 
-	_start_btn = _flat_button("MENU", false)
+	_start_btn = ComputerUI.button("MENU", false, "grid")
 	_start_btn.toggle_mode = true
-	_start_btn.custom_minimum_size = Vector2(150, 38)
-	_start_btn.icon = _logo_icon()
-	_start_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_start_btn.add_theme_constant_override("h_separation", 12)
+	_start_btn.custom_minimum_size = Vector2(0, 40)
 	_start_btn.toggled.connect(func(on: bool) -> void: _start_menu.visible = on)
 	row.add_child(_start_btn)
-
-	_go = _flat_button("Đi đến hiện trường  >", true)
-	_go.custom_minimum_size = Vector2(280, 44)
-	_go.visible = false
-	_go.pressed.connect(_on_go_pressed)
-	row.add_child(_go)
-	_mail = _flat_button("Mail công an", false)
-	_mail.custom_minimum_size = Vector2(230, 44)
+	_mail = ComputerUI.button("Mail công an", false, "mail")
+	_mail.add_theme_stylebox_override("normal", _mail_style())
 	_mail.pressed.connect(func() -> void: mail_requested.emit())
 	row.add_child(_mail)
-	var people := _flat_button("Câu chuyện", false)
-	people.custom_minimum_size = Vector2(170, 44)
+	var people := ComputerUI.button("Câu chuyện", false, "book")
 	people.pressed.connect(func() -> void: stories_requested.emit())
 	row.add_child(people)
 
-	# Ngày, tiến độ hồ sơ, giấy triệu tập: chiếm phần trống giữa các nút và đồng hồ (tối đa hai dòng).
-	_progress = Label.new()
-	_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_progress.clip_text = true
-	_progress.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_progress.add_theme_font_size_override("font_size", 16)
-	_progress.add_theme_constant_override("line_spacing", 0)
-	row.add_child(_progress)
-	var tray := PanelContainer.new()
-	tray.add_theme_stylebox_override("panel", _angular(Color(0.06, 0.09, 0.11), Color(0.2, 0.3, 0.34), 1, 6))
-	row.add_child(tray)
-	_clock = Label.new()
-	_clock.add_theme_font_size_override("font_size", 22)
-	_clock.add_theme_color_override("font_color", C_DIM)
-	tray.add_child(_clock)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	_evidence_btn = ComputerUI.button("VẬT CHỨNG", false, "search", 16)
+	_summons_btn = ComputerUI.button("HỒ SƠ TRIỆU TẬP", false, "file", 16)
+	for pair in [[_evidence_btn, "evidence"], [_summons_btn, "summons"]]:
+		var b: Button = pair[0]
+		var view: String = pair[1]
+		b.toggle_mode = true
+		b.pressed.connect(func() -> void: _set_view("" if _view == view else view))
+		row.add_child(b)
+	var bars := ComputerIcon.new("signal", ComputerUI.C_GREEN)
+	bars.custom_minimum_size = Vector2(28, 20)
+	bars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(bars)
+	_clock = ComputerUI.label("", 20, C_TEXT)
+	_clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_clock)
 
-	# Menu Start mở lên phía trên nút, neo góc dưới trái (khớp vị trí nút Menu trong vỏ máy).
+	# Menu Hệ thống mở lên phía trên nút MENU.
 	_start_menu = PanelContainer.new()
 	_start_menu.visible = false
-	_start_menu.anchor_left = 0.0
-	_start_menu.anchor_right = 0.0
 	_start_menu.anchor_top = 1.0
 	_start_menu.anchor_bottom = 1.0
 	_start_menu.offset_left = 82.0
-	_start_menu.offset_right = 82.0 + 400.0
-	_start_menu.offset_bottom = -140.0
-	_start_menu.offset_top = -140.0 - 110.0
+	_start_menu.offset_right = 82.0 + 420.0
+	_start_menu.offset_top = -200.0
+	_start_menu.offset_bottom = -104.0
 	_start_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_start_menu.add_theme_stylebox_override("panel", _angular(Color(0.05, 0.08, 0.11), C_AMBER, 2, 10))
+	_start_menu.add_theme_stylebox_override("panel", ComputerUI.box(Color(0.05, 0.09, 0.13), C_AMBER, 2, 3, 10))
 	root.add_child(_start_menu)
 	var items := VBoxContainer.new()
 	items.add_theme_constant_override("separation", 8)
 	_start_menu.add_child(items)
-	var head := Label.new()
-	head.text = "RONK-86  ·  HỆ THỐNG"
-	head.add_theme_font_size_override("font_size", 16)
-	head.add_theme_color_override("font_color", C_DIM)
-	items.add_child(head)
-	items.add_child(HSeparator.new())
-	var off := _flat_button("Lưu tiến trình · Về menu chính", true)
+	items.add_child(ComputerUI.label("RONK-86  ·  HỆ THỐNG", 15, C_DIM))
+	var off := ComputerUI.button("Lưu tiến trình · Về menu chính", true, "", 19)
 	off.custom_minimum_size = Vector2(0, 46)
 	off.pressed.connect(func() -> void:
 		_start_btn.button_pressed = false
 		menu_requested.emit())
 	items.add_child(off)
+
+
+## Nút Mail viền vàng sáng, luôn nổi bật trên thanh tác vụ.
+func _mail_style() -> StyleBoxFlat:
+	var s := ComputerUI.box(Color(0.20, 0.18, 0.11), C_AMBER, 2)
+	s.content_margin_left = 42
+	s.content_margin_right = 14
+	return s

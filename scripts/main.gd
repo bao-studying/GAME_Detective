@@ -86,12 +86,14 @@ func _ready() -> void:
 	mail_screen.changed.connect(_on_mail_changed)
 	mail_screen.closed.connect(cases_screen.refresh)
 	cases_screen.mail_requested.connect(func() -> void: mail_screen.open(progress))
+	mail_screen.menu_opened.connect(cases_screen.open_start_menu)
 	story_screen = StoryScreen.new()
 	story_screen.name = "StoryScreen"
 	add_child(story_screen)
 	story_screen.changed.connect(_save)
 	story_screen.closed.connect(_on_story_closed)
 	cases_screen.stories_requested.connect(func() -> void: story_screen.open_list(progress))
+	mail_screen.stories_requested.connect(func() -> void: story_screen.open_list(progress))
 	drawer_view = DrawerView.new()
 	drawer_view.name = "DrawerView"
 	add_child(drawer_view)

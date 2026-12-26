@@ -224,9 +224,9 @@ func petition_status(witness_id: String) -> String:
 	return str(petitions.get(witness_id, {}).get("status", ""))
 
 
-## Gửi thư triệu tập: chỉ cần họ tên, công an trả lời sau vài giây.
+## Gửi thư triệu tập: chỉ cần họ tên (vật chứng đính kèm là tuỳ ý), công an trả lời sau vài giây.
 ## Trả về "" nếu đã gửi, ngược lại là lý do chưa gửi.
-func send_mail(person: String) -> String:
+func send_mail(person: String, attach: Array = []) -> String:
 	var who := " ".join(person.strip_edges().split(" ", false))
 	if who.is_empty():
 		return "Hãy viết họ tên người cần triệu tập."
@@ -236,8 +236,11 @@ func send_mail(person: String) -> String:
 		return "Đã có thư về người này đang chờ công an trả lời."
 	if petition_status(id) == "approved":
 		return "Người này đã được duyệt triệu tập rồi."
+	petitions.erase(id)   # thư viết lại nằm cuối cuộc trò chuyện
+	# Vật chứng đính kèm chỉ để trình bày trong thư, công an vẫn xét theo họ tên.
 	petitions[id] = {"name": who, "status": "waiting", "reason": str(found.get("reason", "")),
-			"left": randf_range(REPLY_MIN, REPLY_MAX), "read": false}
+			"left": randf_range(REPLY_MIN, REPLY_MAX), "read": false,
+			"attach": attach.filter(func(c: Variant) -> bool: return str(c) in found_clues)}
 	return ""
 
 
