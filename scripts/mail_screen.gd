@@ -1,7 +1,7 @@
 class_name MailScreen
 extends CanvasLayer
 ## Hộp thư công an trên máy tính, dạng trò chuyện: bên trái là các hộp thư, bên phải là thư qua lại.
-## Viết họ tên người cần triệu tập (đính kèm vật chứng nếu muốn), xem Chờ duyệt / Đã duyệt / Từ chối.
+## Soạn yêu cầu triệu tập trong popup (họ tên, vật chứng tuỳ ý), xem Chờ duyệt / Đã duyệt / Từ chối.
 
 signal closed
 ## Gửi thư hoặc đọc phản hồi (main lưu game và cập nhật người ở văn phòng).
@@ -27,7 +27,11 @@ var _notice := ""
 ## Đang viết dở (giữ lại khi hộp thư vẽ lại).
 var _person := ""
 var _attach: Array[String] = []
-var _picking := false
+var _popup: Control
+var _name_field: LineEdit
+var _picker: HFlowContainer
+var _popup_error: Label
+var _confirm: Button
 var _search := ""
 
 var _threads_box: VBoxContainer
@@ -48,7 +52,7 @@ func _ready() -> void:
 func open(state: CaseProgress) -> void:
 	_state = state
 	_notice = ""
-	_picking = false
+	_popup.visible = false
 	# Thư xác minh chưa đọc thì mở ngay, còn lại vào hộp thư chính.
 	_thread = "heir" if _state.has_heir_mail() and not _state.heir.get("seen", false) else "inbox"
 	_update_clock()
@@ -89,7 +93,10 @@ func refresh() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		close()
+		if _popup.visible:
+			_close_popup()
+		else:
+			close()
 
 
 func _process(delta: float) -> void:
@@ -192,6 +199,7 @@ func _build_ui() -> void:
 	chat.add_child(_composer)
 
 	_build_taskbar(col)
+	_build_popup(root)
 
 
 func _build_taskbar(col: VBoxContainer) -> void:
@@ -311,7 +319,6 @@ func _preview(id: String) -> String:
 func _open_thread(id: String) -> void:
 	_thread = id
 	_notice = ""
-	_picking = false
 	refresh.call_deferred()
 
 
@@ -455,45 +462,100 @@ func _show_notice() -> void:
 
 # --- Soạn thư ----------------------------------------------------------------------------
 
-## Ô viết thư triệu tập: luôn mở, viết gì cũng gửi được. Đính kèm vật chứng là tuỳ ý.
+## Đáy hộp thư chỉ có một nút mở popup soạn. Đang soạn dở thì nút đổi thành "Gửi yêu cầu triệu tập".
 func _compose() -> void:
-	if _picking:
-		var flow := HFlowContainer.new()
-		flow.name = "Picker"
-		_composer.add_child(flow)
-		for id in _state.found_clues:
-			var chip := ComputerUI.button(CaseProgress.clue_name(id), id in _attach, "", 14)
-			chip.pressed.connect(_toggle_attach.bind(id))
-			flow.add_child(chip)
-		if _state.found_clues.is_empty():
-			flow.add_child(ComputerUI.label("Chưa có vật chứng nào để đính kèm.", 14, ComputerUI.C_DIM))
-	var field := _field("PersonName", "Nhập họ và tên người cần triệu tập", _person, 44)
-	field.max_length = 80
-	field.text_changed.connect(func(t: String) -> void: _person = t)
-	field.text_submitted.connect(func(_t: String) -> void: _send())
-	_composer.add_child(field)
+	var drafted := not _person.strip_edges().is_empty() or not _attach.is_empty()
+	var write := ComputerUI.button("Gửi yêu cầu triệu tập" if drafted else "Nhập yêu cầu triệu tập", true, "send", 17)
+	write.name = "ComposeButton"
+	write.custom_minimum_size = Vector2(0, 46)
+	write.size_flags_horizontal = Control.SIZE_SHRINK_END
+	write.pressed.connect(_open_popup)
+	_composer.add_child(write)
+
+
+## Popup soạn yêu cầu: nằm phía trên màn hình để bàn phím ảo trên điện thoại không che.
+func _build_popup(root: Control) -> void:
+	_popup = ColorRect.new()
+	_popup.name = "ComposePopup"
+	(_popup as ColorRect).color = Color(0, 0, 0, 0.65)
+	_popup.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_popup.mouse_filter = Control.MOUSE_FILTER_STOP
+	_popup.visible = false
+	root.add_child(_popup)
+	var card := PanelContainer.new()
+	card.anchor_left = 0.5
+	card.anchor_right = 0.5
+	card.offset_left = -320
+	card.offset_right = 320
+	card.offset_top = 60
+	card.add_theme_stylebox_override("panel", ComputerUI.box(ComputerUI.C_PANEL, ComputerUI.C_GOLD, 2, 6, 18))
+	_popup.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	card.add_child(v)
+	v.add_child(ComputerUI.label("YÊU CẦU TRIỆU TẬP", 20, ComputerUI.C_GOLD))
+	v.add_child(ComputerUI.label("Họ và tên người cần triệu tập", 15, ComputerUI.C_DIM))
+	_name_field = _field("PersonName", "", "", 46)
+	_name_field.max_length = 80
+	_name_field.text_changed.connect(func(t: String) -> void:
+		_person = t
+		_popup_error.text = ""
+		_confirm.disabled = t.strip_edges().is_empty())
+	_name_field.text_submitted.connect(func(_t: String) -> void: _send())
+	v.add_child(_name_field)
+	v.add_child(ComputerUI.label("Vật chứng đính kèm (không bắt buộc)", 15, ComputerUI.C_DIM))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(0, 130)
+	v.add_child(scroll)
+	_picker = HFlowContainer.new()
+	_picker.name = "Picker"
+	_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_picker)
+	_popup_error = ComputerUI.label("", 15, ComputerUI.C_GOLD, true)
+	v.add_child(_popup_error)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	_composer.add_child(row)
-	var chips := HFlowContainer.new()
-	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(chips)
-	for id in _attach:
-		var chip := ComputerUI.button("%s  ✕" % CaseProgress.clue_name(id), false, "file", 14)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	var cancel := ComputerUI.button("Huỷ", false, "", 16)
+	cancel.name = "CancelButton"
+	cancel.custom_minimum_size = Vector2(110, 44)
+	cancel.pressed.connect(_close_popup)
+	row.add_child(cancel)
+	_confirm = ComputerUI.button("Xác nhận và gửi", true, "send", 16)
+	_confirm.name = "ConfirmButton"
+	_confirm.custom_minimum_size = Vector2(0, 44)
+	_confirm.pressed.connect(_send)
+	row.add_child(_confirm)
+
+
+func _open_popup() -> void:
+	_name_field.text = _person
+	_popup_error.text = ""
+	_confirm.disabled = _person.strip_edges().is_empty()
+	_fill_picker()
+	_popup.visible = true
+	_name_field.grab_focus()
+	_name_field.caret_column = _person.length()
+
+
+## Đóng popup, giữ lại phần đang soạn.
+func _close_popup() -> void:
+	_popup.visible = false
+	refresh.call_deferred()
+
+
+## Các vật chứng đã ghi nhận: bấm để chọn hoặc bỏ chọn (nút vàng là đang chọn).
+func _fill_picker() -> void:
+	_empty(_picker)
+	for id in _state.found_clues:
+		var chip := ComputerUI.button(CaseProgress.clue_name(id), id in _attach, "", 15)
+		chip.custom_minimum_size = Vector2(0, 38)
 		chip.pressed.connect(_toggle_attach.bind(id))
-		chips.add_child(chip)
-	var attach := ComputerUI.button("Đính kèm vật chứng", false, "clip", 16)
-	attach.name = "AttachButton"
-	attach.size_flags_vertical = Control.SIZE_SHRINK_END
-	attach.pressed.connect(func() -> void:
-		_picking = not _picking
-		refresh.call_deferred())
-	row.add_child(attach)
-	var send := ComputerUI.button("Gửi yêu cầu triệu tập", true, "send", 16)
-	send.name = "SendButton"
-	send.size_flags_vertical = Control.SIZE_SHRINK_END
-	send.pressed.connect(_send)
-	row.add_child(send)
+		_picker.add_child(chip)
+	if _state.found_clues.is_empty():
+		_picker.add_child(ComputerUI.label("Chưa có vật chứng nào để đính kèm.", 15, ComputerUI.C_DIM))
 
 
 func _field(field_name: String, hint: String, text: String, height: int) -> LineEdit:
@@ -514,7 +576,7 @@ func _toggle_attach(id: String) -> void:
 		_attach.erase(id)
 	else:
 		_attach.append(id)
-	refresh.call_deferred()
+	_fill_picker.call_deferred()
 
 
 func _reply_heir(letter: String) -> void:
@@ -531,12 +593,12 @@ func _send() -> void:
 	if problem.is_empty():
 		_person = ""
 		_attach.clear()
-		_picking = false
+		_popup.visible = false
 		_notice = "Đã gửi. Công an sẽ phản hồi trong thời gian sớm nhất, hãy thường xuyên kiểm tra mail."
 		changed.emit()
+		refresh.call_deferred()
 	else:
-		_notice = problem
-	refresh.call_deferred()
+		_popup_error.text = problem
 
 
 func _read(witness_id: String) -> void:
