@@ -18,7 +18,6 @@ const C_APPROVED := Color(0.22, 0.21, 0.14)
 const THREADS := {
 	"inbox": {"title": "Đội Điều tra Hình sự", "header": TEAM, "icon": "mail"},
 	"heir": {"title": "Xác minh người thừa kế", "header": TEAM, "icon": "person"},
-	"archive": {"title": "Lưu trữ hồ sơ", "header": "Lưu trữ hồ sơ vụ án HS-001", "icon": "folder"},
 }
 
 var _state: CaseProgress
@@ -40,6 +39,7 @@ var _scroll: ScrollContainer
 var _messages: VBoxContainer
 var _composer: VBoxContainer
 var _clock: Label
+var _mail_tab: Button
 var _clock_timer := 0.0
 
 
@@ -76,12 +76,11 @@ func refresh() -> void:
 	match _thread:
 		"heir":
 			_heir_thread()
-		"archive":
-			_archive_thread()
 		_:
 			_inbox_thread()
 	_chat_title.text = THREADS[_thread]["header"]
 	_refresh_threads()
+	ComputerUI.set_alert(_mail_tab, _state.has_new_mail())
 	if not focus_name.is_empty():
 		var field := _composer.find_child(focus_name, true, false) as LineEdit
 		if field != null:
@@ -116,7 +115,7 @@ func _scroll_to_end() -> void:
 	# Chờ khung tính xong chiều cao rồi mới cuộn (hai nhịp vì chữ tự xuống dòng).
 	for i in 2:
 		await get_tree().process_frame
-	var from_top := _thread == "archive" or (_thread == "heir" and not _state.heir.has("pick"))
+	var from_top := _thread == "heir" and not _state.heir.has("pick")
 	_scroll.scroll_vertical = 0 if from_top else int(_messages.size.y)
 
 
@@ -139,6 +138,11 @@ func _build_ui() -> void:
 
 	var col := ComputerUI.build_monitor(root)
 	ComputerUI.build_header(col, "HỘP THƯ LIÊN LẠC - CƠ QUAN CẢNH SÁT ĐIỀU TRA (ĐỘI HS-001)", 21).pressed.connect(close)
+
+	var sub_tabs := ComputerUI.build_tabs(col, [["inbox", "HỘP THƯ"]])
+	var inbox_tab: Button = sub_tabs["inbox"]
+	inbox_tab.button_pressed = true
+	inbox_tab.pressed.connect(func() -> void: inbox_tab.set_pressed_no_signal(true))
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -203,39 +207,16 @@ func _build_ui() -> void:
 
 
 func _build_taskbar(col: VBoxContainer) -> void:
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", ComputerUI.box(Color(0.03, 0.06, 0.09), Color(ComputerUI.C_TAN, 0.6), 2, 3, 4))
-	col.add_child(bar)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	bar.add_child(row)
-	var menu := ComputerUI.button("MENU", false, "grid", 16)
-	menu.pressed.connect(func() -> void:
+	var bar := ComputerUI.build_taskbar(col, "mail")
+	(bar["menu"] as Button).pressed.connect(func() -> void:
 		close()
 		menu_opened.emit())
-	row.add_child(menu)
-	var cases := ComputerUI.button("Vụ án", false, "folder", 16)
-	cases.pressed.connect(close)
-	row.add_child(cases)
-	var mail := ComputerUI.button("Mail công an", false, "mail", 16)
-	mail.toggle_mode = true
-	mail.button_pressed = true
-	mail.pressed.connect(func() -> void: mail.set_pressed_no_signal(true))
-	row.add_child(mail)
-	var stories := ComputerUI.button("Câu chuyện", false, "book", 16)
-	stories.pressed.connect(func() -> void:
+	(bar["cases"] as Button).pressed.connect(close)
+	_mail_tab = bar["mail"]
+	(bar["stories"] as Button).pressed.connect(func() -> void:
 		close()
 		stories_requested.emit())
-	row.add_child(stories)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(gap)
-	_clock = ComputerUI.label("", 17)
-	_clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(_clock)
-	var clock_gap := Control.new()
-	clock_gap.custom_minimum_size = Vector2(6, 0)
-	row.add_child(clock_gap)
+	_clock = bar["clock"]
 
 
 func _empty(box: Container) -> void:
@@ -305,8 +286,6 @@ func _refresh_threads() -> void:
 func _preview(id: String) -> String:
 	if id == "heir":
 		return "Đã trả lời: %s" % _state.heir["pick"] if _state.heir.has("pick") else "Đang chờ bạn trả lời"
-	if id == "archive":
-		return "%d vật chứng đã ghi nhận" % _state.found_clues.size()
 	if _state.petitions.is_empty():
 		return "Chưa có thư triệu tập"
 	var p: Dictionary = _state.petitions.values().back()
@@ -322,7 +301,7 @@ func _open_thread(id: String) -> void:
 	refresh.call_deferred()
 
 
-# --- Ba cuộc trò chuyện ------------------------------------------------------------------
+# --- Hai cuộc trò chuyện ------------------------------------------------------------------
 
 func _inbox_thread() -> void:
 	_bubble(false, "Từ: %s" % OFFICER, "Chào Thám tử. Cần triệu tập ai, cứ gửi họ tên đầy đủ của người đó cho chúng tôi.")
@@ -386,14 +365,6 @@ func _heir_thread() -> void:
 	var send := ComputerUI.button("Gửi trả lời", true, "send", 16)
 	send.pressed.connect(func() -> void: _reply_heir(answer.text))
 	line.add_child(send)
-
-
-func _archive_thread() -> void:
-	if _state.found_clues.is_empty():
-		_bubble(false, "Lưu trữ", "Chưa có vật chứng nào được ghi nhận.")
-	for id in _state.found_clues:
-		var info := CaseProgress.card_info(id)
-		_bubble(false, str(info.get("area", "")), str(info.get("description", "")), str(info.get("name", id)))
 
 
 # --- Bong bóng thư -----------------------------------------------------------------------

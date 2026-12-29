@@ -75,6 +75,103 @@ static func button(text: String, gold := false, icon_kind := "", size := 18) -> 
 	return b
 
 
+## Thanh tác vụ dùng chung cho mọi màn của máy tính: cùng thứ tự, cùng cỡ, cùng chỗ.
+## `active`: "cases" hoặc "mail". Trả về {menu, cases, mail, stories, clock} để màn tự nối tín hiệu.
+static func build_taskbar(col: VBoxContainer, active: String) -> Dictionary:
+	var bar := PanelContainer.new()
+	bar.theme = mono_theme()
+	bar.add_theme_stylebox_override("panel", box(Color(0.03, 0.06, 0.09), Color(C_TAN, 0.6), 2, 3, 5))
+	col.add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	bar.add_child(row)
+	var out := {}
+	for item in [["menu", "MENU", "grid", 120], ["cases", "Vụ án", "folder", 170],
+			["mail", "Mail công an", "mail", 210], ["stories", "Câu chuyện", "book", 190]]:
+		var key: String = item[0]
+		var b := button(item[1], key == active, item[2])
+		b.name = "Tab_%s" % key
+		b.custom_minimum_size = Vector2(item[3], 42)
+		row.add_child(b)
+		out[key] = b
+		if key == "menu":
+			row.add_child(VSeparator.new())
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	var bars := ComputerIcon.new("signal", C_GREEN)
+	bars.custom_minimum_size = Vector2(28, 20)
+	bars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(bars)
+	var clock := label("", 20)
+	clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(clock)
+	var pad := Control.new()
+	pad.custom_minimum_size = Vector2(6, 0)
+	row.add_child(pad)
+	out["clock"] = clock
+	return out
+
+
+## Hàng thẻ con ngay dưới thanh tiêu đề, có đường kẻ ngang bên dưới. `items`: [[khoá, chữ], ...].
+static func build_tabs(col: VBoxContainer, items: Array) -> Dictionary:
+	var wrap := VBoxContainer.new()
+	wrap.theme = mono_theme()
+	wrap.add_theme_constant_override("separation", 0)
+	col.add_child(wrap)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	wrap.add_child(row)
+	var out := {}
+	for item in items:
+		var b := Button.new()
+		b.name = "Sub_%s" % item[0]
+		b.text = item[1]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 34)
+		var on := box(C_TAN, C_TAN, 1, 0, 3)
+		var off := box(C_CARD, Color(C_TAN, 0.45), 1, 0, 3)
+		var hover := box(C_CARD.lightened(0.12), C_GOLD, 1, 0, 3)
+		for s: StyleBoxFlat in [on, off, hover]:
+			s.corner_radius_top_left = 8
+			s.corner_radius_top_right = 8
+			s.content_margin_left = 16
+			s.content_margin_right = 16
+		b.add_theme_stylebox_override("normal", off)
+		b.add_theme_stylebox_override("hover", hover)
+		b.add_theme_stylebox_override("pressed", on)
+		b.add_theme_stylebox_override("hover_pressed", on)
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		for k in ["font_color", "font_hover_color"]:
+			b.add_theme_color_override(k, C_TEXT)
+		for k in ["font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(k, C_INK)
+		b.add_theme_font_size_override("font_size", 16)
+		row.add_child(b)
+		out[item[0]] = b
+	var rule := ColorRect.new()
+	rule.color = Color(C_TAN, 0.7)
+	rule.custom_minimum_size = Vector2(0, 2)
+	wrap.add_child(rule)
+	return out
+
+
+static func mono_theme() -> Theme:
+	var theme := Theme.new()
+	theme.default_font = MONO
+	theme.default_font_size = 20
+	return theme
+
+
+## Dấu "!" đỏ ở góc nút: có thư mới.
+static func set_alert(host: Control, on: bool) -> void:
+	set_badge(host, 1 if on else 0)
+	var badge := host.get_node("Badge") as Label
+	badge.text = "!"
+	badge.add_theme_font_size_override("font_size", 17)
+
+
 ## Chấm đỏ có số ở góc trên phải của nút. Số 0 thì ẩn.
 static func set_badge(host: Control, count: int) -> void:
 	var badge := host.get_node_or_null("Badge") as Label
@@ -137,6 +234,7 @@ static func build_monitor(root: Control) -> VBoxContainer:
 ## Thanh tiêu đề: huy hiệu, tên hệ thống, nút đóng. Trả về nút đóng.
 static func build_header(col: VBoxContainer, title: String, size := 22) -> Button:
 	var bar := PanelContainer.new()
+	bar.theme = mono_theme()
 	bar.add_theme_stylebox_override("panel", box(C_HEADER, Color(C_TAN, 0.6), 1, 3, 5))
 	col.add_child(bar)
 	var row := HBoxContainer.new()

@@ -37,8 +37,7 @@ var _records: VBoxContainer
 var _records_title: Label
 var _records_box: VBoxContainer
 var _mail: Button
-var _evidence_btn: Button
-var _summons_btn: Button
+var _sub_tabs := {}
 var _progress: Label
 var _go: Button
 var _start_menu: PanelContainer
@@ -124,23 +123,9 @@ func _build_ui() -> void:
 	var col := ComputerUI.build_monitor(root)
 	ComputerUI.build_header(col, "HỆ THỐNG QUẢN LÝ ÁN - PHÒNG CẢNH SÁT ĐIỀU TRA").pressed.connect(close)
 
-	# Thẻ "DANH SÁCH VỤ ÁN" kèm đường kẻ ngang.
-	var tabs := VBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 0)
-	col.add_child(tabs)
-	var tab := ComputerUI.label("DANH SÁCH VỤ ÁN", 16, ComputerUI.C_INK)
-	var tab_style := ComputerUI.box(ComputerUI.C_TAN, Color(0, 0, 0, 0), 0, 0, 3)
-	tab_style.corner_radius_top_left = 8
-	tab_style.corner_radius_top_right = 8
-	tab_style.content_margin_left = 16
-	tab_style.content_margin_right = 16
-	tab.add_theme_stylebox_override("normal", tab_style)
-	tab.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	tabs.add_child(tab)
-	var rule := ColorRect.new()
-	rule.color = Color(ComputerUI.C_TAN, 0.7)
-	rule.custom_minimum_size = Vector2(0, 2)
-	tabs.add_child(rule)
+	_sub_tabs = ComputerUI.build_tabs(col, [["", "HỒ SƠ VỤ ÁN"], ["evidence", "VẬT CHỨNG"], ["summons", "HỒ SƠ TRIỆU TẬP"]])
+	for view: String in _sub_tabs:
+		(_sub_tabs[view] as Button).pressed.connect(_set_view.bind(view))
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -212,14 +197,8 @@ func _build_ui() -> void:
 	_records = VBoxContainer.new()
 	_records.add_theme_constant_override("separation", 8)
 	rm.add_child(_records)
-	var head := HBoxContainer.new()
-	_records.add_child(head)
 	_records_title = ComputerUI.label("", 22, C_AMBER)
-	_records_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_records_title)
-	var back := ComputerUI.button("‹ Quay lại", false, "", 16)
-	back.pressed.connect(_set_view.bind(""))
-	head.add_child(back)
+	_records.add_child(_records_title)
 	var records_scroll := ScrollContainer.new()
 	records_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	records_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -389,9 +368,9 @@ func _show_detail() -> void:
 	_records.visible = not _view.is_empty()
 	_detail_box.visible = has and _view.is_empty()
 	_empty.visible = not has and _view.is_empty()
-	ComputerUI.set_badge(_mail, _state.unread_replies())
-	_evidence_btn.set_pressed_no_signal(_view == "evidence")
-	_summons_btn.set_pressed_no_signal(_view == "summons")
+	ComputerUI.set_alert(_mail, _state.has_new_mail())
+	for view: String in _sub_tabs:
+		(_sub_tabs[view] as Button).set_pressed_no_signal(_view == view)
 	if not _view.is_empty():
 		_build_records()
 		return
@@ -579,47 +558,18 @@ func _cell_box(color: Color, _radius: int, border := Color(0, 0, 0, 0), border_w
 	return ComputerUI.box(color, border, border_w, 3, 12)
 
 
-# --- Thanh tác vụ: Menu, Mail, Câu chuyện bên trái; Vật chứng, Hồ sơ triệu tập, đồng hồ bên phải -----------
+# --- Thanh tác vụ (dùng chung với hộp thư) và menu Hệ thống -----------
 
 func _build_taskbar(col: VBoxContainer, root: Control) -> void:
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", ComputerUI.box(Color(0.03, 0.06, 0.09), Color(ComputerUI.C_TAN, 0.6), 2, 3, 5))
-	col.add_child(bar)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	bar.add_child(row)
-
-	_start_btn = ComputerUI.button("MENU", false, "grid")
+	var bar := ComputerUI.build_taskbar(col, "cases")
+	_start_btn = bar["menu"]
 	_start_btn.toggle_mode = true
-	_start_btn.custom_minimum_size = Vector2(0, 40)
 	_start_btn.toggled.connect(func(on: bool) -> void: _start_menu.visible = on)
-	row.add_child(_start_btn)
-	_mail = ComputerUI.button("Mail công an", false, "mail")
-	_mail.add_theme_stylebox_override("normal", _mail_style())
+	(bar["cases"] as Button).pressed.connect(_set_view.bind(""))
+	_mail = bar["mail"]
 	_mail.pressed.connect(func() -> void: mail_requested.emit())
-	row.add_child(_mail)
-	var people := ComputerUI.button("Câu chuyện", false, "book")
-	people.pressed.connect(func() -> void: stories_requested.emit())
-	row.add_child(people)
-
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(gap)
-	_evidence_btn = ComputerUI.button("VẬT CHỨNG", false, "search", 16)
-	_summons_btn = ComputerUI.button("HỒ SƠ TRIỆU TẬP", false, "file", 16)
-	for pair in [[_evidence_btn, "evidence"], [_summons_btn, "summons"]]:
-		var b: Button = pair[0]
-		var view: String = pair[1]
-		b.toggle_mode = true
-		b.pressed.connect(func() -> void: _set_view("" if _view == view else view))
-		row.add_child(b)
-	var bars := ComputerIcon.new("signal", ComputerUI.C_GREEN)
-	bars.custom_minimum_size = Vector2(28, 20)
-	bars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(bars)
-	_clock = ComputerUI.label("", 20, C_TEXT)
-	_clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(_clock)
+	(bar["stories"] as Button).pressed.connect(func() -> void: stories_requested.emit())
+	_clock = bar["clock"]
 
 	# Menu Hệ thống mở lên phía trên nút MENU.
 	_start_menu = PanelContainer.new()
@@ -643,11 +593,3 @@ func _build_taskbar(col: VBoxContainer, root: Control) -> void:
 		_start_btn.button_pressed = false
 		menu_requested.emit())
 	items.add_child(off)
-
-
-## Nút Mail viền vàng sáng, luôn nổi bật trên thanh tác vụ.
-func _mail_style() -> StyleBoxFlat:
-	var s := ComputerUI.box(Color(0.20, 0.18, 0.11), C_AMBER, 2)
-	s.content_margin_left = 42
-	s.content_margin_right = 14
-	return s

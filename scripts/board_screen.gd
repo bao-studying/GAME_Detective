@@ -72,6 +72,8 @@ var _pointer := Vector2.ZERO
 var _zoom_bar: HBoxContainer
 var _panning := false
 var _need_fit := false
+## Người chơi vừa đổi góc nhìn, chờ nhấc tay rồi lưu.
+var _view_dirty := false
 ## Cảm ứng: ngón -> vị trí trên màn hình. Đủ hai ngón là chụm, bỏ qua chuột giả lập tới khi nhấc hết.
 var _touches := {}
 var _pinching := false
@@ -127,6 +129,7 @@ func open(state: CaseProgress, for_case := "case_demo_house") -> void:
 func close(notify := true) -> void:
 	if not visible:
 		return
+	_save_view()
 	visible = false
 	_conclusion.close(false)
 	_drag_from = ""
@@ -354,7 +357,23 @@ func _layout() -> void:
 
 ## Mở bảng: thấy được mọi thẻ đã ghim, không phóng quá cỡ mặc định.
 func _open_view() -> void:
-	_frame_cards(OPEN_ZOOM)
+	var saved: Array = _state.board_views.get(case_id, [])
+	if saved.size() != 3:
+		_frame_cards(OPEN_ZOOM)
+		return
+	_zoom = clampf(float(saved[0]), _min_zoom(), MAX_ZOOM)
+	_pan = _catcher.position + _catcher.size / 2.0 - Vector2(float(saved[1]), float(saved[2])) * _zoom
+	_apply_view()
+
+
+## Ghi góc nhìn hiện tại vào tiến trình (lưu theo điểm giữa khung nên đổi cỡ màn vẫn đúng chỗ).
+func _save_view() -> void:
+	if not _view_dirty:
+		return
+	_view_dirty = false
+	var center := _to_world(_catcher.position + _catcher.size / 2.0)
+	_state.board_views[case_id] = [_zoom, center.x, center.y]
+	board_changed.emit()
 
 
 ## Nút "Xem hết": gom mọi thẻ vào khung nhìn; bảng trống thì thấy cả mặt bảng.
@@ -365,6 +384,7 @@ func fit_view() -> void:
 		_apply_view()
 	else:
 		_frame_cards(1.0)
+	_view_dirty = true
 
 
 func _frame_cards(limit: float) -> void:
@@ -404,6 +424,7 @@ func zoom_at(at: Vector2, factor: float) -> void:
 	_zoom = clampf(_zoom * factor, _min_zoom(), MAX_ZOOM)
 	_pan = at - under * _zoom
 	_apply_view()
+	_view_dirty = true
 
 
 func _zoom_step(factor: float) -> void:
@@ -413,6 +434,7 @@ func _zoom_step(factor: float) -> void:
 func pan_by(delta: Vector2) -> void:
 	_pan += delta
 	_apply_view()
+	_view_dirty = true
 
 
 ## Bảng lớn hơn khung nhìn thì không để hở mép; nhỏ hơn thì nằm đâu cũng được, miễn còn trọn trong khung.
@@ -831,6 +853,8 @@ func _move_card() -> void:
 
 ## Giữ ghi chú (hoặc sợi chỉ) sát mép khung nhìn thì bảng trượt tiếp về phía đó.
 func _process(delta: float) -> void:
+	if visible and _view_dirty and not _panning and not _pinching and _touches.is_empty():
+		_save_view()
 	if not visible or (_drag_from == "" and not (_move_id != "" and _moved)):
 		return
 	var view := Rect2(_catcher.position, _catcher.size)

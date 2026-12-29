@@ -44,6 +44,8 @@ var asked: Dictionary = {}
 var marks: Dictionary = {}
 ## Sổ tay: id người -> "suspect" | "witness" do người chơi tự phân loại.
 var roles: Dictionary = {}
+## Góc nhìn bảng liên kết đã để lại: id vụ án -> [mức phóng, x, y] (điểm mặt bảng giữa khung nhìn).
+var board_views: Dictionary = {}
 
 
 static func clue_name(id: String) -> String:
@@ -347,6 +349,11 @@ func unread_replies() -> int:
 		return p["status"] in ["approved", "rejected"] and not p["read"]).size()
 
 
+## Có thư công an tự gửi tới mà chưa xem (phản hồi đơn, hoặc thư xác minh).
+func has_new_mail() -> bool:
+	return unread_replies() > 0 or (has_heir_mail() and not heir.get("seen", false))
+
+
 ## Xem phản hồi. Đơn được duyệt: xem lần đầu thì sang ngày hôm sau và người đó có mặt ở văn phòng.
 ## Trả về true nếu vừa sang ngày mới.
 func read_reply(witness_id: String) -> bool:
@@ -521,6 +528,7 @@ func to_save() -> Dictionary:
 		"solved_cases": solved_cases, "visited_cases": visited_cases, "testimonies": testimonies,
 		"profiles": profiles, "stories_seen": stories_seen,
 		"summons": summons, "petitions": petitions, "refused": refused, "verdicts": verdicts, "day": day, "heir": heir, "asked": asked, "marks": marks, "roles": roles,
+		"board_views": board_views,
 	}
 
 
@@ -550,6 +558,7 @@ func load_save(data: Dictionary) -> void:
 	asked = (data.get("asked", {}) as Dictionary).duplicate(true)
 	marks = (data.get("marks", {}) as Dictionary).duplicate()
 	roles = (data.get("roles", {}) as Dictionary).duplicate()
+	board_views = (data.get("board_views", {}) as Dictionary).duplicate(true)
 	check_heir_mail()
 	if data.has("pins"):
 		var saved_pins: Dictionary = data["pins"]

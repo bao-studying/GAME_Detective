@@ -18,6 +18,8 @@ func _init() -> void:
 	test_present_right_and_wrong_item()
 	test_accusation_verdicts()
 	test_save_round_trip_and_old_save()
+	test_board_survives_reload()
+	test_new_mail_alert()
 	print("FAILED: %d" % _fails if _fails > 0 else "OK")
 	quit(1 if _fails > 0 else 0)
 
@@ -138,3 +140,31 @@ func test_save_round_trip_and_old_save() -> void:
 	var old := CaseProgress.new()
 	old.load_save({"found_clues": ["clue_cigar_butt"], "deductions": [], "solved_cases": []})
 	check(old.day == 1 and "clue_cigar_butt" in old.found_clues and old.bag.count() == 0, "file lưu cũ vẫn đọc được")
+
+
+func test_board_survives_reload() -> void:
+	var s := CaseProgress.new()
+	s.add_reference("ref_toolbox")
+	s.add_reference("ref_coats")
+	s.pin("ref_toolbox", Vector2(0.1, 0.2))
+	s.pin("ref_coats", Vector2(0.1, 0.2))
+	s.move_pin("ref_toolbox", Vector2(0.3, 0.2))   # kéo sau nên nằm trên
+	s.board_views["case_demo_house"] = [0.8, 120.0, 40.0]
+	var text := JSON.stringify({"version": 1, "saved_at": 2.0, "data": s.to_save()}, "\t", false)
+	var old := JSON.stringify({"version": 1, "data": {"pins": {}}})
+	var t := CaseProgress.new()
+	var save_script: GDScript = load("res://scripts/save_manager.gd")
+	var texts: Array[String] = [old, text]
+	t.load_save(save_script.newest(texts))
+	check(t.pins.keys() == ["ref_coats", "ref_toolbox"], "giữ thứ tự chồng thẻ, lấy bản lưu mới nhất")
+	check(t.pin_pos("ref_toolbox").is_equal_approx(Vector2(0.3, 0.2)), "giữ vị trí thẻ")
+	check(t.board_views["case_demo_house"] == [0.8, 120.0, 40.0], "giữ góc nhìn bảng")
+
+
+func test_new_mail_alert() -> void:
+	var s := CaseProgress.new()
+	check(not s.has_new_mail(), "chưa có thư thì không báo")
+	s.send_mail("Trần Quốc An")
+	check(not s.has_new_mail(), "đang chờ duyệt thì chưa báo")
+	s.tick(999.0)
+	check(s.has_new_mail(), "công an trả lời thì báo")
