@@ -158,7 +158,7 @@
 					"a": "clue_cigar_butt",
 					"b": "who_witness_brother",
 					"title": "Tàn thuốc và người em",
-					"conclusion": "Tàn thuốc lạ là của Đoàn Minh Đức?",
+					"conclusion": "Tàn thuốc lạ là của Trần Quốc An?",
 					"fills": []
 				},
 				{
@@ -166,7 +166,7 @@
 					"a": "testimony_brother_q0",
 					"b": "clue_cigar_butt",
 					"title": "Lời khai không khớp",
-					"conclusion": "Lời khai \"gặp lần cuối tuần trước\" của Đoàn Minh Đức đáng ngờ?",
+					"conclusion": "Lời khai \"gặp lần cuối tuần trước\" của Trần Quốc An đáng ngờ?",
 					"fills": []
 				}
 			],
@@ -184,7 +184,7 @@
 					},
 					{
 						"id": "suspect_brother",
-						"name": "Đoàn Minh Đức"
+						"name": "Trần Quốc An"
 					}
 				],
 				"culprit": "suspect_barman",

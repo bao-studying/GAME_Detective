@@ -70,7 +70,7 @@
 		{
 			"id": "witness_brother",
 			"case": "case_demo_house",
-			"name": "Đoàn Minh Đức",
+			"name": "Trần Quốc An",
 			"basis": "clue_cigar_butt",
 			"greeting": "(Lời tạm) Anh tôi mất rồi... Công an gọi tôi lên làm gì?",
 			"questions": [
@@ -94,13 +94,13 @@
 				"testimony_brother_p0": "thừa nhận có ghé nhà lúc chín giờ tối hôm đó."
 			},
 			"role": "Em trai nạn nhân",
-			"profile": "Em ruột của ông Đoàn Văn Lâm.",
+			"profile": "Em ruột của ông Trần Minh Đông.",
 			"hidden": false
 		},
 		{
 			"id": "heir_real",
 			"case": "case_demo_house",
-			"name": "Đoàn Văn Khải",
+			"name": "Trần Văn Khải",
 			"basis": "heir_mail",
 			"hidden": true,
 			"no_papers": true,
@@ -115,7 +115,7 @@
 				{
 					"id": "q_death",
 					"text": "Làm sao cậu biết bố đã mất khi cậu đã cắt đứt liên lạc suốt 2 năm trời?",
-					"answer": "Chú Đức của tôi, Đoàn Minh Đức, em trai bố tôi, báo cho tôi biết.",
+					"answer": "Chú An của tôi, Trần Quốc An, em trai bố tôi, báo cho tôi biết.",
 					"testimony": "testimony_heir_death",
 					"after": ""
 				},
@@ -158,7 +158,7 @@
 			"refuse_text": "Cái này tôi chưa thấy bao giờ.",
 			"testimonies": {
 				"testimony_heir_q0": "kể đã bỏ đại học vì ăn chơi, cãi nhau với gia đình rồi lên Bình Dương làm công nhân hai năm.",
-				"testimony_heir_death": "nói chính chú ruột, Đoàn Minh Đức, báo tin bố mất.",
+				"testimony_heir_death": "nói chính chú ruột, Trần Quốc An, báo tin bố mất.",
 				"testimony_heir_uncle": "kể chú hay đến nhà vào chiều tối, đi chiếc xe MacQa cũ.",
 				"testimony_heir_brand": "kể chú hay hút thuốc MalPo, và cậu cũng hút hãng đó.",
 				"testimony_heir_butt": "nói đầu lọc ở hiện trường khác loại thuốc bố vẫn hút."
@@ -170,7 +170,7 @@
 		{
 			"id": "heir_fake",
 			"case": "case_demo_house",
-			"name": "Đoàn Văn Khải",
+			"name": "Trần Văn Khải",
 			"basis": "heir_mail",
 			"hidden": true,
 			"no_papers": true,
